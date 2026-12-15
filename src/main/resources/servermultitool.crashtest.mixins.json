@@ -1,0 +1,15 @@
+{
+  "required": false,
+  "minVersion": "0.8.5",
+  "package": "servermultitool.crashtestmixin",
+  "plugin": "servermultitool.mixinplugin.CrashTestMixinPlugin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "servermultitool.refmap.json",
+  "injectors": {
+    "defaultRequire": 0
+  },
+  "server": [
+    "CrashTestBlockEntityMixin",
+    "CrashTestEntityMixin"
+  ]
+}
