@@ -95,6 +95,9 @@ public final class LagReport {
         if (f.notShown() > 0) {
             lines.add(t.get("lag.report.notShown", count(f.notShown())));
         }
+        if (f.timedInGroups()) {
+            lines.add(t.get("lag.report.timedInGroups", count(TickTimings.DEFAULT_MAX_SUBJECTS)));
+        }
         if (f.spreadOut() && !healthy) {
             lines.add(t.get("lag.report.spreadOut"));
         }

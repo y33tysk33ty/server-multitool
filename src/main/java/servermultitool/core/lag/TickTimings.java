@@ -8,8 +8,9 @@ import java.util.Set;
 
 /**
  * Tick time per subject collected during one investigation. Server thread only. Holds at most {@code maxSubjects}
- * distinct subjects; past that, a new block entity is folded into a position-less bucket of its type
- * ({@code BLOCK_ENTITY}, empty dimension) and a new entity into its {@code ENTITY_TYPE} bucket.
+ * distinct subjects; past that, a new block entity or entity is folded into a bucket ({@code BLOCK_ENTITY_TYPE} or
+ * {@code ENTITY_TYPE}) of everything of its type in the same 16x16x16 area, placed in the middle of that area. There is
+ * room for {@code maxSubjects} of those buckets; past that, one bucket per type with no place takes the rest.
  */
 public final class TickTimings {
     public static final int DEFAULT_MAX_SUBJECTS = 50_000;
@@ -48,11 +49,15 @@ public final class TickTimings {
             Subject key = s;
             if (totals.size() >= maxSubjects) {
                 overflowed = true;
-                key = folded(s);
+                key = foldedByArea(s);
                 slot = totals.get(key);
+                if (slot == null && totals.size() >= 2L * maxSubjects) {
+                    key = folded(s);
+                    slot = totals.get(key);
+                }
             }
             if (slot == null) {
-                // buckets may go past the cap: there is at most one per type, so they stay bounded by the registry
+                // the last buckets may go past both caps: at most one per type, so they stay bounded by the registry
                 slot = new long[1];
                 totals.put(key, slot);
             }
@@ -61,8 +66,27 @@ public final class TickTimings {
     }
 
     private static Subject folded(Subject s) {
-        Subject.Kind kind = s.kind() == Subject.Kind.ENTITY ? Subject.Kind.ENTITY_TYPE : s.kind();
-        return new Subject(kind, s.id(), s.modId(), "", 0, 0, 0);
+        return new Subject(foldedKind(s), s.id(), s.modId(), "", 0, 0, 0);
+    }
+
+    private static Subject foldedByArea(Subject s) {
+        if (!s.hasPosition()) {
+            return folded(s);
+        }
+        return new Subject(foldedKind(s), s.id(), s.modId(), s.dimension(), areaMiddle(s.x()), areaMiddle(s.y()),
+                areaMiddle(s.z()));
+    }
+
+    private static int areaMiddle(int block) {
+        return (block >> 4) * 16 + 8;
+    }
+
+    private static Subject.Kind foldedKind(Subject s) {
+        return switch (s.kind()) {
+            case ENTITY -> Subject.Kind.ENTITY_TYPE;
+            case BLOCK_ENTITY -> Subject.Kind.BLOCK_ENTITY_TYPE;
+            default -> s.kind();
+        };
     }
 
     public void addTickEventNanos(long nanos) {
@@ -134,6 +158,7 @@ public final class TickTimings {
         return Collections.unmodifiableSet(out);
     }
 
+    /** True when there were more things than the cap, so some were only timed together with others of their type. */
     public boolean overflowed() {
         return overflowed;
     }

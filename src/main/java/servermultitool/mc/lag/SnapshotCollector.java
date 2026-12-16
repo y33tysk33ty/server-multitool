@@ -8,6 +8,7 @@ import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -29,6 +30,7 @@ import servermultitool.ServerMultiTool;
 import servermultitool.core.lag.BudgetedCursor;
 import servermultitool.core.lag.Category;
 import servermultitool.core.lag.ChunkRef;
+import servermultitool.core.lag.LoadedChunks;
 import servermultitool.core.lag.Snapshot;
 import servermultitool.core.lag.SnapshotHistory;
 
@@ -71,6 +73,13 @@ public final class SnapshotCollector {
     private Map<ChunkRef, Map<Category, Integer>> perChunk;
     private Map<String, Integer> loadedChunks;
     private boolean failed;
+    /** True while the count under way is one for a lag report ({@link #countNow()}). */
+    private boolean countingNow;
+    private Snapshot fresh;
+    /** The only chunks that extra count looks at; null for every chunk. */
+    private LoadedChunks onlyThese;
+    private Set<ChunkRef> loadedRefs;
+    private boolean chunkListRead;
 
     /** Sets the interval and keeps enough snapshots for the trend window (window / interval + 2). */
     public void configure(int intervalMinutes, int trendWindowMinutes) {
@@ -85,11 +94,34 @@ public final class SnapshotCollector {
         }
     }
 
+    /**
+     * Starts an extra count for a lag report; the next {@link #step}s do it and {@link #takeFresh()} hands it out. It
+     * stays out of the history, so lag checks never push older snapshots out of the trend window. Only chunks that were
+     * already loaded at {@code baseline} are counted, so a chunk that merely loaded since then does not look like growth.
+     */
+    public void countNow(Optional<Snapshot> baseline) {
+        abort();
+        countingNow = true;
+        onlyThese = baseline.flatMap(Snapshot::loaded).orElse(null);
+    }
+
+    /** True until the count asked for with {@link #countNow()} is done, or failed. */
+    public boolean isCountingNow() {
+        return countingNow;
+    }
+
+    /** The finished extra count, handed out once; empty when it failed or was dropped. */
+    public Optional<Snapshot> takeFresh() {
+        Optional<Snapshot> out = Optional.ofNullable(fresh);
+        fresh = null;
+        return out;
+    }
+
     /** Does this tick's share of the work: stops as soon as about 2 ms are used. */
     public void step(MinecraftServer server, long nowMillis) {
         try {
             if (phase == Phase.IDLE) {
-                if (nowMillis < nextDueMillis) {
+                if (!countingNow && nowMillis < nextDueMillis) {
                     return;
                 }
                 begin(server, nowMillis);
@@ -126,6 +158,10 @@ public final class SnapshotCollector {
         blockEntitiesByMod = null;
         perChunk = null;
         loadedChunks = null;
+        countingNow = false;
+        fresh = null;
+        onlyThese = null;
+        loadedRefs = null;
     }
 
     /** The kept snapshots, oldest first. Safe from any thread (kept for Crash Detective in 0.0.3). */
@@ -153,6 +189,8 @@ public final class SnapshotCollector {
         blockEntitiesByMod = new HashMap<>();
         perChunk = new HashMap<>();
         loadedChunks = new HashMap<>();
+        loadedRefs = new HashSet<>();
+        chunkListRead = false;
         startedMillis = nowMillis;
         phase = Phase.ENTITIES;
     }
@@ -199,6 +237,10 @@ public final class SnapshotCollector {
         if (e == null || e.isRemoved() || e instanceof Player) {
             return;
         }
+        ChunkRef ref = new ChunkRef(currentDim, e.getBlockX() >> 4, e.getBlockZ() >> 4);
+        if (skipped(ref)) {
+            return;
+        }
         String type = entityTypeId(e.getType());
         entitiesByType.merge(type, 1, Integer::sum);
         Category c;
@@ -212,7 +254,7 @@ public final class SnapshotCollector {
         } else {
             c = Category.OTHER_ENTITIES;
         }
-        count(new ChunkRef(currentDim, e.getBlockX() >> 4, e.getBlockZ() >> 4), c);
+        count(ref, c);
     }
 
     private void countChunk(ChunkHolder holder) {
@@ -220,11 +262,15 @@ public final class SnapshotCollector {
         if (chunk == null) {
             return;
         }
+        ChunkRef ref = new ChunkRef(currentDim, chunk.getPos().x, chunk.getPos().z);
+        chunkListRead = true;
+        if (!countingNow) {
+            loadedRefs.add(ref); // an extra count is never a baseline itself
+        }
         Map<?, BlockEntity> blockEntities = chunk.getBlockEntities();
-        if (blockEntities.isEmpty()) {
+        if (blockEntities.isEmpty() || skipped(ref)) {
             return;
         }
-        ChunkRef ref = new ChunkRef(currentDim, chunk.getPos().x, chunk.getPos().z);
         for (BlockEntity be : blockEntities.values()) {
             String type = blockEntityTypeId(be.getType());
             int colon = type.indexOf(':');
@@ -235,11 +281,21 @@ public final class SnapshotCollector {
 
     private void finish(long nowMillis) {
         Snapshot s = new Snapshot(nowMillis, entitiesByType, blockEntitiesByMod, perChunk, loadedChunks,
-                MemoryProbe.read());
+                MemoryProbe.read(), chunkListRead && !countingNow ? Optional.of(new LoadedChunks(loadedRefs))
+                : Optional.empty(), 0);
+        boolean forReport = countingNow;
+        abort();
+        if (forReport) {
+            fresh = s;
+            return;
+        }
         history.add(s);
         latest = List.copyOf(history.all());
         nextDueMillis = startedMillis + intervalMillis;
-        abort();
+    }
+
+    private boolean skipped(ChunkRef ref) {
+        return onlyThese != null && !onlyThese.contains(ref.dimension(), ref.chunkX(), ref.chunkZ());
     }
 
     private void count(ChunkRef ref, Category c) {

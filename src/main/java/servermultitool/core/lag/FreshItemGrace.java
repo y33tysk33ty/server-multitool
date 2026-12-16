@@ -122,7 +122,7 @@ public final class FreshItemGrace {
                 continue;
             }
             switch (s.kind()) {
-                case BLOCK_ENTITY -> all += nanos;
+                case BLOCK_ENTITY, BLOCK_ENTITY_TYPE -> all += nanos;
                 case ENTITY, ENTITY_TYPE -> {
                     all += nanos;
                     if (isItemType(s.id())) {

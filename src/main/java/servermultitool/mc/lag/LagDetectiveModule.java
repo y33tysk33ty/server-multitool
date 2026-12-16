@@ -77,6 +77,8 @@ public final class LagDetectiveModule implements SmtModule {
     public static final String ID = "lag_detective";
     private static final Duration NEARBY_LOOKBACK = Duration.ofMinutes(20);
     private static final long TRIGGER_CHECK_MILLIS = 1000L;
+    /** Longest wait for the fresh count; past it the report uses the newest snapshot. */
+    private static final long MAX_COUNT_WAIT_MILLIS = 10_000L;
     private static final String FIX_COMMAND = "/smt fix ";
 
     private static volatile LagDetectiveModule current;
@@ -100,6 +102,13 @@ public final class LagDetectiveModule implements SmtModule {
     /** Who asked for the running manual check; server thread only. */
     private CommandSourceStack manualRequester;
     private volatile boolean stopped;
+    /**
+     * A finished measurement whose report waits for a fresh count of the world (a few ticks), or null; the trigger
+     * still counts as running meanwhile, so nothing else starts. Server thread only.
+     */
+    private Investigation.Result awaitingCount;
+    private long awaitingSince;
+    private Optional<Snapshot> countBaseline = Optional.empty();
     /** True while the running investigation is a fresh-item re-check (which never defers again); server thread only. */
     private boolean recheckRunning;
     /** True once the "whole-tick timer missing" line was logged; server thread only. */
@@ -169,6 +178,7 @@ public final class LagDetectiveModule implements SmtModule {
         }
         manualRequester = null;
         recheckRunning = false;
+        awaitingCount = null;
         try {
             if (investigation != null) {
                 investigation.abort();
@@ -288,11 +298,14 @@ public final class LagDetectiveModule implements SmtModule {
         try {
             Optional<Investigation.Result> result = investigation.tick(tickNanos, now);
             if (result.isPresent()) {
-                try {
-                    finish(result.get());
-                } finally {
-                    trigger.finished();
+                awaitingCount = result.get();
+                awaitingSince = now;
+                int loadedNow = 0;
+                for (ServerLevel level : server.getAllLevels()) {
+                    loadedNow += level.getChunkSource().getLoadedChunksCount();
                 }
+                countBaseline = GrowthAnalyzer.baseline(snapshots.history(), trendWindow(), now, loadedNow);
+                snapshots.countNow(countBaseline);
             }
         } catch (RuntimeException | LinkageError e) {
             failed("investigation", e);
@@ -320,6 +333,17 @@ public final class LagDetectiveModule implements SmtModule {
             }
         } catch (RuntimeException | LinkageError e) {
             failed("snapshot", e);
+        }
+        Investigation.Result measured = awaitingCount;
+        if (measured != null && (!snapshots.isCountingNow() || now - awaitingSince >= MAX_COUNT_WAIT_MILLIS)) {
+            awaitingCount = null;
+            try {
+                finish(measured, snapshots.takeFresh());
+            } catch (RuntimeException | LinkageError e) {
+                failed("investigation", e);
+            } finally {
+                trigger.finished();
+            }
         }
     }
 
@@ -387,7 +411,11 @@ public final class LagDetectiveModule implements SmtModule {
 
     // ---- turning a finished run into a report and an alert ----
 
-    private void finish(Investigation.Result r) {
+    private Duration trendWindow() {
+        return Duration.ofMinutes(settings.trendWindowMinutes());
+    }
+
+    private void finish(Investigation.Result r, Optional<Snapshot> fresh) {
         LagSettings s = settings;
         SmtSettings core = ctx.settings().get();
         Texts t = ctx.texts();
@@ -396,7 +424,7 @@ public final class LagDetectiveModule implements SmtModule {
         double tps = tpsNow();
         double mspt = msptNow();
 
-        Duration window = Duration.ofMinutes(s.trendWindowMinutes());
+        Duration window = trendWindow();
         SnapshotHistory history = snapshots.history();
         List<Snapshot> inWindow = new ArrayList<>();
         for (Snapshot snap : history.all()) {
@@ -405,12 +433,7 @@ public final class LagDetectiveModule implements SmtModule {
             }
         }
         Set<MemoryFinding> memory = MemoryClassifier.classify(inWindow);
-        List<Growth> growth = List.of();
-        Optional<Snapshot> older = history.oldestWithin(window, now);
-        Optional<Snapshot> newer = history.newest();
-        if (older.isPresent() && newer.isPresent() && older.get() != newer.get()) {
-            growth = GrowthAnalyzer.analyze(older.get(), newer.get());
-        }
+        List<Growth> growth = GrowthAnalyzer.since(history, fresh, countBaseline, window, awaitingSince);
 
         Findings ranked = SuspectRanker.rank(r.timings(), r.totalTickNanos(), r.done().measuredSeconds(), growth,
                 memory, nearby(core.areaRadiusBlocks(), now));
@@ -418,8 +441,7 @@ public final class LagDetectiveModule implements SmtModule {
         for (Suspect suspect : ranked.suspects()) {
             withFixes.add(suspect.withFixes(fixesFor(suspect.subject())));
         }
-        Findings f = new Findings(withFixes, ranked.spreadOut(), ranked.memory(), ranked.notMeasured(),
-                ranked.unconfirmed(), ranked.nothingTicking(), ranked.measuredSharePercent(), ranked.notShown());
+        Findings f = ranked.withSuspects(withFixes);
         try {
             lastHotspot = LagReport.alertTop(f).map(top -> LagReport.hotspotLine(t, top)).orElse(null);
         } catch (RuntimeException e) {
@@ -615,8 +637,8 @@ public final class LagDetectiveModule implements SmtModule {
 
     /**
      * Who was near a suspect, from the activity history: players seen within {@code radius} blocks in the last
-     * 20 minutes, and the last player who interacted there. Places the ranker made up (a chunk's middle, a type's
-     * busiest chunk) have no real height, so for those only the horizontal distance counts.
+     * 20 minutes, and the last player who interacted there. A chunk or type line stands for everything
+     * there, not only the thing its place points at, so for those only the horizontal distance counts.
      */
     private SuspectRanker.NearbyLookup nearby(int radius, long now) {
         List<ActivityEntry> entries = ctx.activity().snapshot();
@@ -657,8 +679,8 @@ public final class LagDetectiveModule implements SmtModule {
                 || Math.abs((long) e.x() - s.x()) > r || Math.abs((long) e.z() - s.z()) > r) {
             return false;
         }
-        boolean realHeight = s.kind() == Subject.Kind.BLOCK_ENTITY || s.kind() == Subject.Kind.ENTITY;
-        return !realHeight || Math.abs((long) e.y() - s.y()) <= r;
+        boolean oneThing = s.kind() == Subject.Kind.BLOCK_ENTITY || s.kind() == Subject.Kind.ENTITY;
+        return !oneThing || Math.abs((long) e.y() - s.y()) <= r;
     }
 
     // ---- helpers ----

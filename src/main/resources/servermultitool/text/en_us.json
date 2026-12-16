@@ -165,6 +165,7 @@
   "lag.report.biggestHeader": "Biggest costs right now:",
   "lag.report.cost": "{0}: {1} ({2}), {3}% of tick time.",
   "lag.report.notShown": "{0} smaller items are not shown.",
+  "lag.report.timedInGroups": "More than {0} things were ticking, too many to time one by one. The rest were added up by type and area, so one slow machine among them may not be named.",
   "lag.report.noSuspects": "No single machine, mob or mod stood out.",
   "lag.report.suspect": "{0}: {1} ({2}), {3}% of tick time. Confidence: {4}.",
   "lag.report.what": "{0} {1}",

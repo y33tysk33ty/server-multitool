@@ -93,8 +93,8 @@ class SuspectRankerTest {
         assertEquals("minecraft:zombie", zombies.subject().id());
         assertEquals(30.0, zombies.sharePercent(), 1e-9);
         assertEquals(DIM, zombies.subject().dimension());
-        assertEquals(6 * 16 + 8, zombies.subject().x());
-        assertEquals(6 * 16 + 8, zombies.subject().z());
+        assertEquals(6, zombies.subject().x() >> 4);
+        assertEquals(6, zombies.subject().z() >> 4);
     }
 
     @Test
@@ -104,7 +104,7 @@ class SuspectRankerTest {
         t.add(entity("minecraft:cow", 160, 0), 30 * MS);
         Suspect cows = rank(t, List.of(), NOBODY).suspects().stream()
                 .filter(s -> s.subject().kind() == Subject.Kind.ENTITY_TYPE).findFirst().orElseThrow();
-        assertEquals(10 * 16 + 8, cows.subject().x());
+        assertEquals(160, cows.subject().x());
     }
 
     @Test
@@ -116,7 +116,8 @@ class SuspectRankerTest {
         Suspect chunk = rank(t, List.of(), NOBODY).suspects().stream()
                 .filter(s -> s.subject().kind() == Subject.Kind.CHUNK).findFirst().orElseThrow();
         assertEquals(30.0, chunk.sharePercent(), 1e-9);
-        assertEquals(new Subject(Subject.Kind.CHUNK, "chunk", "", DIM, 8, 0, 8), chunk.subject());
+        // equal costs: the lowest, then the one nearest the chunk's corner
+        assertEquals(new Subject(Subject.Kind.CHUNK, "chunk", "", DIM, 1, 64, 1), chunk.subject());
     }
 
     @Test
@@ -131,7 +132,7 @@ class SuspectRankerTest {
                 .filter(s -> s.subject().kind() == Subject.Kind.MOD_HANDLER).findFirst().orElseThrow();
         assertEquals(20.0, h.sharePercent(), 1e-9);
         assertEquals(DIM, h.subject().dimension());
-        assertEquals(2 * 16 + 8, h.subject().x());
+        assertEquals(2, h.subject().x() >> 4);
     }
 
     @Test
@@ -243,8 +244,8 @@ class SuspectRankerTest {
         assertEquals(20.0, hoppers.sharePercent(), 1e-9);
         assertEquals("minecraft", hoppers.subject().modId());
         assertEquals(DIM, hoppers.subject().dimension());
-        assertEquals(20 * 16 + 8, hoppers.subject().x());
-        assertEquals(0 * 16 + 8, hoppers.subject().z());
+        assertEquals(20, hoppers.subject().x() >> 4);
+        assertEquals(0, hoppers.subject().z() >> 4);
         // single hoppers are far below 1 % each and are not listed as causes
         assertFalse(has(f, Subject.Kind.BLOCK_ENTITY));
         assertEquals(200, f.notShown());
@@ -255,10 +256,85 @@ class SuspectRankerTest {
         TickTimings t = new TickTimings(1);
         t.markSeen(Subject.Kind.ENTITY);
         t.add(be("mod:pipe", 0, 0), 50 * MS);
-        t.add(be("mod:pipe", 1, 0), 70 * MS); // folded: no position
+        t.add(be("mod:pipe", 1, 0), 70 * MS); // folded
         Suspect pipes = find(rank(t, List.of(), NOBODY), Subject.Kind.BLOCK_ENTITY_TYPE, "mod:pipe");
         assertEquals(12.0, pipes.sharePercent(), 1e-9);
         assertEquals(8, pipes.subject().x());
+    }
+
+    @Test
+    void foldedMachinesAreNeverShownAsOneMachine() {
+        // seen on a real world: "machine pipez:item_pipe (mod pipez), 31.6%" with no place was really thousands of pipes
+        TickTimings t = new TickTimings(1);
+        t.markSeen(Subject.Kind.ENTITY);
+        t.add(be("mod:other", 0, 0), 20 * MS);
+        t.add(be("mod:pipe", 500, 500), 200 * MS);
+        t.add(be("mod:pipe", 501, 500), 100 * MS);
+        Findings f = rank(t, List.of(), NOBODY);
+        assertFalse(f.suspects().stream().anyMatch(s -> s.subject().kind() == Subject.Kind.BLOCK_ENTITY
+                && s.subject().id().equals("mod:pipe")));
+        assertEquals(30.0, find(f, Subject.Kind.BLOCK_ENTITY_TYPE, "mod:pipe").sharePercent(), 1e-9);
+        assertEquals(1, f.suspects().stream().filter(s -> s.subject().id().equals("mod:pipe")).count());
+    }
+
+    @Test
+    void foldedMachinesStillCountForTheirChunkAndPlace() {
+        TickTimings t = new TickTimings(1);
+        t.markSeen(Subject.Kind.ENTITY);
+        t.add(be("mod:pipe", 0, 0), 50 * MS);
+        t.add(be("mod:pipe", 500, 500), 200 * MS);
+        Findings f = rank(t, List.of(), NOBODY);
+        Subject pipes = find(f, Subject.Kind.BLOCK_ENTITY_TYPE, "mod:pipe").subject();
+        assertEquals(31, pipes.x() >> 4);
+        assertEquals(31, pipes.z() >> 4);
+        Suspect chunk = find(f, Subject.Kind.CHUNK, "chunk");
+        assertEquals(20.0, chunk.sharePercent(), 1e-9);
+        assertEquals(31, chunk.subject().x() >> 4);
+    }
+
+    @Test
+    void tellsWhenThereWasTooMuchToTimeOneByOne() {
+        TickTimings few = seenTimings();
+        few.add(be("mod:pipe", 0, 0), 50 * MS);
+        assertFalse(rank(few, List.of(), NOBODY).timedInGroups());
+        TickTimings many = new TickTimings(1);
+        many.add(be("mod:pipe", 0, 0), 50 * MS);
+        many.add(be("mod:pipe", 1, 0), 50 * MS);
+        assertTrue(rank(many, List.of(), NOBODY).timedInGroups());
+    }
+
+    @Test
+    void chunkTypeAndHandlerLinesPointAtTheCostliestThingThere() {
+        TickTimings t = seenTimings();
+        t.add(new Subject(Subject.Kind.BLOCK_ENTITY, "mod:pipe", "mod", DIM, 35, -20, 35), 10 * MS);
+        t.add(new Subject(Subject.Kind.BLOCK_ENTITY, "mod:pipe", "mod", DIM, 37, 113, 40), 100 * MS);
+        t.add(new Subject(Subject.Kind.MOD_HANDLER, "mod", "mod", "", 0, 0, 0), 50 * MS);
+        Findings f = rank(t, List.of(), NOBODY);
+        for (Subject s : List.of(find(f, Subject.Kind.BLOCK_ENTITY_TYPE, "mod:pipe").subject(),
+                find(f, Subject.Kind.CHUNK, "chunk").subject(), find(f, Subject.Kind.MOD_HANDLER, "mod").subject())) {
+            assertEquals(List.of(37, 113, 40), List.of(s.x(), s.y(), s.z()), s.kind().name());
+        }
+    }
+
+    @Test
+    void chunkLinePointsAtTheCostliestKindOfThingNotOneOddMachine() {
+        // seen on a real world: 4,000 cheap hoppers in the sky, but the line pointed at one machine deep underground
+        TickTimings t = seenTimings();
+        t.add(new Subject(Subject.Kind.BLOCK_ENTITY, "mod:drill", "mod", DIM, 1, -2, 1), 30 * MS);
+        for (int i = 0; i < 16; i++) {
+            t.add(new Subject(Subject.Kind.BLOCK_ENTITY, "minecraft:hopper", "minecraft", DIM, i, 262, 5), 10 * MS);
+        }
+        Subject chunk = find(rank(t, List.of(), NOBODY), Subject.Kind.CHUNK, "chunk").subject();
+        assertEquals(List.of(0, 262, 5), List.of(chunk.x(), chunk.y(), chunk.z()));
+    }
+
+    @Test
+    void mobTypeLinePointsAtTheCostliestMob() {
+        TickTimings t = seenTimings();
+        t.add(new Subject(Subject.Kind.ENTITY, "minecraft:cow", "minecraft", DIM, 35, 40, 35), 10 * MS);
+        t.add(new Subject(Subject.Kind.ENTITY, "minecraft:cow", "minecraft", DIM, 36, 41, 36), 90 * MS);
+        Subject cows = find(rank(t, List.of(), NOBODY), Subject.Kind.ENTITY_TYPE, "minecraft:cow").subject();
+        assertEquals(List.of(36, 41, 36), List.of(cows.x(), cows.y(), cows.z()));
     }
 
     @Test

@@ -2,6 +2,18 @@
 
 Every Server MultiTool release, newest first.
 
+## 0.1.1 Clearer lag reports (2026-12-16)
+
+- **Fixed:** on very busy servers (more than 50,000 things ticking) a lag report could show thousands of machines as one
+  single machine with no place. They are now added up by type and area, count towards their chunk, and the report says
+  that not everything could be timed one by one.
+- **Fixed:** lines about a chunk, a machine type, a mob type or a mod's own work always gave height 0. They now give the
+  exact place of the costliest thing there. A chunk line points at the kind of thing that costs most in it, so a big pile
+  of hoppers wins over one busy machine elsewhere in the chunk.
+- **Fixed:** "What grew" could list things that were already gone, or miss what had just appeared, because it used counts
+  up to 5 minutes old. A lag check now counts again when it ends. Chunks that only
+  loaded since then no longer look like new machines or mobs.
+
 ## 0.1.0 First public release (2026-12-14)
 
 - **Open source** under the GNU Lesser General Public License v3.0 only (`LGPL-3.0-only`); see `LICENSE` and `COPYING`.

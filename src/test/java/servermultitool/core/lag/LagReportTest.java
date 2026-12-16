@@ -215,6 +215,16 @@ class LagReportTest {
     }
 
     @Test
+    void saysWhenThingsWereTimedInGroups() {
+        String sentence = "too many to time one by one";
+        Findings f = new Findings(List.of(hopper(List.of(), Optional.empty())), false, Set.of(), Set.of(), Set.of(),
+                Set.of(), 80, 5, true);
+        assertTrue(report(f, false).contains(sentence), report(f, false));
+        assertTrue(report(f.withSuspects(List.of()), false).contains(sentence));
+        assertFalse(report(findings(List.of(), false, Set.of(), Set.of()), false).contains(sentence));
+    }
+
+    @Test
     void healthyCheckSaysSoAndListsBiggestCostsNotCauses() {
         Subject chickens = new Subject(Subject.Kind.ENTITY_TYPE, "minecraft:chicken", "minecraft", "minecraft:overworld",
                 8, 0, 8);

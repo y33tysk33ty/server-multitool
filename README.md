@@ -19,7 +19,7 @@ Version 0.0.7 adds **Playtime**: ranks, rewards and pay for active playtime.
 ## Install
 
 1. Stop the server.
-2. Copy `servermultitool-0.1.0.jar` into the server's `mods/` folder (remove the old jar).
+2. Copy `servermultitool-0.1.1.jar` into the server's `mods/` folder (remove the old jar).
 3. Start the server. The settings folder `config/servermultitool/` is written on first start (see
    [Config files](#config-files)). Coming from 0.0.3, your settings move over by themselves. Coming
    from 0.0.4, `block-log.json` is added and your other settings stay as they are. Coming from 0.0.5,
@@ -158,7 +158,7 @@ only happen when staff click a button or run a command.
   investigation) when it keeps climbing, even if the server has not yet become slow enough for
   the first rule.
 - **Snapshots of what grew.** Every 5 minutes it counts mobs, items, machines and loaded chunks,
-  and Java memory use. A report compares the newest snapshot with older ones and lists what grew
+  and Java memory use. When a lag check ends it counts again and compares that with older ones and lists what grew
   most, for example "dropped items in one chunk went from 50 to 4,000".
 - **The memory check.** If Java's memory is nearly full and garbage collection is busy, the report
   says it looks like a memory problem rather than one machine. If the server process keeps
@@ -167,7 +167,9 @@ only happen when staff click a button or run a command.
 
 ### What a report contains
 
-A ranked list of suspects. Each one says what it is (a mob type, a machine type, a chunk, a mod),
+A ranked list of suspects. A line about a chunk, or about everything of one type, gives the place of the costliest
+thing there. At most 50,000 things are timed one by one; on a busier server the rest are added up by type and area, and
+the report says so. Each one says what it is (a mob type, a machine type, a chunk, a mod),
 which mod it belongs to, where it is, its share of tick time, what grew, how sure Lag Detective is,
 which players are nearby or touched it last, and which fixes can help. Players are listed as
 "nearby", never as the cause. If something could not be measured on your setup, the report says so.
@@ -704,6 +706,58 @@ Example (in `crash-detective.json`):
   "text": "{details}"
 }
 ```
+
+## Testing
+
+Besides its 1,073 automatic tests, 0.1.1 was tested on a copy of a real player world from a large farming modpack
+(Forge 1.20.1): ten real bases, 3,034 chunks and about 245,000 machines, with nobody online.
+
+### Does Lag Detective blame the right thing?
+
+Each thing it blamed was frozen, and the tick time was measured before, during and after. If SMT says something costs
+25%, freezing it should win back about 25%. These are all the results where SMT's number was 8% or more:
+
+| Base | Blamed | SMT said | Really went away |
+|---|---|---|---|
+| 1 | Item pipes | 25.7% | 24.8% |
+| 1 | Laggiest chunk | 19.0% | 19.2% |
+| 1 | Second chunk | 12.3% | 11.7% |
+| 2 | Chunk A | 10.7% | 9.8% |
+| 2 | Chunk B | 10.2% | -6.2% |
+| 2 | Item pipes | 9.8% | 5.8% |
+| 2, repeated | Item pipes | 16.6% | 17.9% |
+| 2, repeated | Chunk B | 16.1% | 15.2% |
+| 2, repeated | Chunk A | 9.8% | 11.6% |
+| 3 | Train signals | 16.4% | 13.6% |
+| 4 | Pulse timers | 13.4% | 14.5% |
+| 4 | Storage barrels | 11.7% | 10.3% |
+| 4 | Item pipes | 10.6% | 7.3% |
+| 10 | Hoppers | 8.4% | 7.4% |
+| All ten together | Item pipes | 9.5% | 9.0% |
+
+The one clear miss (chunk B, -6.2%) did not happen again when base 2 was repeated. Below about 5% the result drowns in the
+server's normal ups and downs, so treat small shares in a report as a hint.
+
+### Does it find lag that was put there on purpose?
+
+Planted in one chunk of a base that otherwise ran smoothly, one at a time:
+
+| Planted | The chunk's place in the report | The planted thing's place |
+|---|---|---|
+| 500 cows | 1st (22.9%) | 2nd (21.2%) |
+| 5,000 dropped items | 2nd (9.4%) | 3rd (7.8%) |
+| About 3,900 hoppers | 1st (23.5%) | 2nd (22.4%) |
+
+### Does it cost anything, and does it last?
+
+- **Own cost:** base 1 took 45.9 and 46.8 ms per tick with SMT, 46.2 and 49.2 ms without: no difference that could be
+  measured while it only watches.
+- **Five hours with all ten bases** (about 6 TPS): no memory leak and no errors. SMT's own data stayed at about 0.1 MB.
+
+### Not covered
+
+Nobody was online, so this test did not cover the fix buttons, Block Log or Playtime. Nothing crashed or froze while the
+server ran, so Crash Detective was not tried on this world either.
 
 ## License
 

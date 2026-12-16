@@ -3,6 +3,7 @@ package servermultitool.core.lag;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +34,70 @@ class GrowthAnalyzerTest {
         Snapshot newer = chunksOnly(40 * MIN, Map.of(NETHER, Map.of(Category.ITEMS, 4000)));
         List<Growth> out = GrowthAnalyzer.analyze(older, newer);
         assertEquals(new Growth("ITEMS", Optional.of(NETHER), 50, 4000, 40), out.get(0));
+    }
+
+    @Test
+    void comparesWithTheFreshCountWhenThereIsOne() {
+        SnapshotHistory history = new SnapshotHistory(5);
+        history.add(chunksOnly(0, Map.of()));
+        history.add(chunksOnly(4 * MIN, Map.of(NETHER, Map.of(Category.ITEMS, 5000))));
+        Duration window = Duration.ofMinutes(30);
+        // the items are gone again since the last snapshot
+        assertTrue(GrowthAnalyzer.since(history, Optional.of(chunksOnly(6 * MIN, Map.of())), history.newest(), window, 6 * MIN).isEmpty());
+        // something new piled up since the last snapshot
+        Snapshot mobs = chunksOnly(6 * MIN, Map.of(NETHER, Map.of(Category.MOBS, 500)));
+        assertEquals(List.of(new Growth("MOBS", Optional.of(NETHER), 0, 500, 6)),
+                GrowthAnalyzer.since(history, Optional.of(mobs), history.oldestWithin(window, 6 * MIN), window, 6 * MIN));
+        // no fresh count: the newest snapshot is the best there is
+        assertEquals(List.of(new Growth("ITEMS", Optional.of(NETHER), 0, 5000, 4)),
+                GrowthAnalyzer.since(history, Optional.empty(), Optional.empty(), window, 6 * MIN));
+    }
+
+    private static Snapshot loaded(long t, int chunks, Map<String, Integer> mods) {
+        return snap(t, Map.of(), mods, Map.of(), Map.of("overworld", chunks));
+    }
+
+    @Test
+    void baselineSkipsACountFromBeforeTheChunksLoaded() {
+        // seen on a real world: the first count ran right after the start, so every machine "grew" from 0
+        SnapshotHistory history = new SnapshotHistory(5);
+        Duration window = Duration.ofMinutes(30);
+        assertTrue(GrowthAnalyzer.baseline(history, window, 0, 1000).isEmpty());
+        Snapshot atStart = loaded(0, 20, Map.of());
+        Snapshot running = loaded(5 * MIN, 900, Map.of("create", 1239));
+        history.add(atStart);
+        assertEquals(Optional.of(atStart), GrowthAnalyzer.baseline(history, window, 3 * MIN, 1000)); // all there is
+        history.add(running);
+        history.add(loaded(10 * MIN, 1000, Map.of("create", 1239)));
+        assertEquals(Optional.of(running), GrowthAnalyzer.baseline(history, window, 12 * MIN, 1000));
+        // machines compare with the baseline, the number of loaded chunks still with the oldest count
+        Snapshot fresh = loaded(12 * MIN, 1000, Map.of("create", 1239));
+        assertEquals(List.of(new Growth("LOADED_CHUNKS:overworld", Optional.empty(), 20, 1000, 12)),
+                GrowthAnalyzer.since(history, Optional.of(fresh), Optional.of(running), window, 12 * MIN));
+    }
+
+    @Test
+    void chunkLeftOutOfTheOlderSnapshotDoesNotCountFromZero() {
+        Map<ChunkRef, Map<Category, Integer>> many = new HashMap<>();
+        for (int i = 0; i < Snapshot.MAX_CHUNKS; i++) {
+            many.put(new ChunkRef("overworld", i, 0), Map.of(Category.BLOCK_ENTITIES, 500));
+        }
+        many.put(NETHER, Map.of(Category.BLOCK_ENTITIES, 400)); // not among the 200 busiest, so it is left out
+        Snapshot older = chunksOnly(0, many);
+        assertEquals(400, older.largestLeftOut());
+        assertTrue(GrowthAnalyzer.analyze(older, chunksOnly(MIN, Map.of(NETHER, Map.of(Category.BLOCK_ENTITIES, 600))))
+                .isEmpty());
+        assertEquals(1, GrowthAnalyzer.analyze(older,
+                chunksOnly(MIN, Map.of(NETHER, Map.of(Category.BLOCK_ENTITIES, 900)))).size());
+    }
+
+    @Test
+    void nothingGrewWithoutAnOlderSnapshotInTheWindow() {
+        SnapshotHistory history = new SnapshotHistory(5);
+        Optional<Snapshot> fresh = Optional.of(chunksOnly(60 * MIN, Map.of(NETHER, Map.of(Category.ITEMS, 5000))));
+        assertTrue(GrowthAnalyzer.since(history, fresh, Optional.empty(), Duration.ofMinutes(30), 60 * MIN).isEmpty());
+        history.add(chunksOnly(0, Map.of()));
+        assertTrue(GrowthAnalyzer.since(history, fresh, Optional.empty(), Duration.ofMinutes(30), 60 * MIN).isEmpty());
     }
 
     @Test

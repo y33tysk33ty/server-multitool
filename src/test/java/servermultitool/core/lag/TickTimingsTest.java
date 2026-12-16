@@ -83,7 +83,7 @@ class TickTimingsTest {
     }
 
     @Test
-    void overflowFoldsIntoTypeBucket() {
+    void overflowFoldsIntoTypeBucketOfThatArea() {
         TickTimings t = new TickTimings(2);
         Subject a = be("mod:x", 0, 0, 0);
         Subject b = be("mod:x", 1, 0, 0);
@@ -92,9 +92,9 @@ class TickTimingsTest {
         t.add(b, 20);
         t.add(c, 30);
         t.add(a, 1); // known subjects still add up after the cap
-        Subject bucket = new Subject(Subject.Kind.BLOCK_ENTITY, "mod:x", "mod", "", 0, 0, 0);
+        // all past-the-cap machines of a type in one 16x16x16 area share a bucket placed in the middle of it
+        Subject bucket = new Subject(Subject.Kind.BLOCK_ENTITY_TYPE, "mod:x", "mod", c.dimension(), 8, 8, 8);
         assertEquals(Map.of(a, 11L, b, 20L, bucket, 30L), t.totals());
-        assertFalse(bucket.hasPosition());
         assertTrue(t.overflowed());
     }
 
@@ -104,7 +104,19 @@ class TickTimingsTest {
         t.add(new Subject(Subject.Kind.ENTITY, "minecraft:cow", "minecraft", "minecraft:overworld", 0, 64, 0), 5);
         t.add(new Subject(Subject.Kind.ENTITY, "minecraft:pig", "minecraft", "minecraft:overworld", 9, 64, 9), 7);
         assertEquals(7L, t.totals().get(
-                new Subject(Subject.Kind.ENTITY_TYPE, "minecraft:pig", "minecraft", "", 0, 0, 0)));
+                new Subject(Subject.Kind.ENTITY_TYPE, "minecraft:pig", "minecraft", "minecraft:overworld", 8, 72, 8)));
+    }
+
+    @Test
+    void tooManyAreasFoldIntoOneBucketPerType() {
+        TickTimings t = new TickTimings(1);
+        t.add(be("mod:x", 0, 0, 0), 1);
+        t.add(be("mod:x", 16, 0, 0), 2); // the area buckets get as much room again as the cap: one here
+        t.add(be("mod:x", 32, 0, 0), 4);
+        t.add(be("mod:x", -1, -1, 0), 8);
+        Subject everywhereElse = new Subject(Subject.Kind.BLOCK_ENTITY_TYPE, "mod:x", "mod", "", 0, 0, 0);
+        assertEquals(12L, t.totals().get(everywhereElse));
+        assertEquals(3, t.totals().size());
     }
 
     @Test
@@ -125,7 +137,8 @@ class TickTimingsTest {
         t.slot(be("mod:x", 0, 0, 0))[0] += 10;
         t.slot(be("mod:x", 1, 0, 0))[0] += 20;
         t.slot(be("mod:x", 2, 0, 0))[0] += 30;
-        Subject bucket = new Subject(Subject.Kind.BLOCK_ENTITY, "mod:x", "mod", "", 0, 0, 0);
+        Subject bucket = new Subject(Subject.Kind.BLOCK_ENTITY_TYPE, "mod:x", "mod", be("mod:x", 0, 0, 0).dimension(),
+                8, 8, 8);
         assertEquals(Map.of(be("mod:x", 0, 0, 0), 10L, bucket, 50L), t.totals());
         assertTrue(t.overflowed());
     }
