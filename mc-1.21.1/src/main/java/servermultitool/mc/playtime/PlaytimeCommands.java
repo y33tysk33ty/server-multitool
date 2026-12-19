@@ -132,6 +132,11 @@ public final class PlaytimeCommands {
             throws CommandSyntaxException {
         ServerPlayer p = c.getSource().getPlayerOrException();
         boolean gone = m.afk().toggle(p.getUUID());
+        if (gone) {
+            m.otherAfk().gone(p.getUUID(), false);
+        } else {
+            m.otherAfk().active(p.getUUID());
+        }
         if (m.settings().afkMessages()) {
             m.announce(p, gone);
         } else {

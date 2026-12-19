@@ -13,8 +13,8 @@ Version 0.0.7 adds **Playtime**: ranks, rewards and pay for active playtime. Ver
 
   | Your server | Jar | Java |
   |---|---|---|
-  | Minecraft **1.20.1**, **Forge 47.x** (tested on 47.4.28) or **NeoForge 1.20.1** (tested on 47.1.106) | `servermultitool-0.2.0-mc1.20.1.jar` | 17 |
-  | Minecraft **1.21.1**, **NeoForge 21.1** (tested on 21.1.268) | `servermultitool-0.2.0-mc1.21.1.jar` | 21 |
+  | Minecraft **1.20.1**, **Forge 47.x** (tested on 47.4.28) or **NeoForge 1.20.1** (tested on 47.1.106) | `servermultitool-0.2.1-mc1.20.1.jar` | 17 |
+  | Minecraft **1.21.1**, **NeoForge 21.1** (tested on 21.1.268) | `servermultitool-0.2.1-mc1.21.1.jar` | 21 |
 - **Server only.** Put the jar in the server's `mods/` folder. Players do not need it, and it does
   nothing if installed on a client.
 - **spark** is optional. Lag Detective works without it and shows spark's speed numbers when it
@@ -546,11 +546,16 @@ a salary.
 ### What counts as active
 
 - A player goes AFK after `afkAfterSeconds` (5 minutes) without activity, or with `/afk`. Time stops until they are back.
-- Activity is turning the camera, writing in chat or typing a command. Walking, being pushed by water and holding a mouse
-  button are not, so simple AFK machines don't work.
+- Activity is turning the camera, switching hotbar slots, sneaking, clicking different slots in a chest, machine or
+  inventory, writing in chat or typing a command. Walking, being pushed by water, holding a key or mouse button and
+  clicking the same slot over and over are not, so simple AFK machines don't work.
 - Idle time before someone is marked AFK waits: it counts toward ranks and pay only once they do something. It never adds
   up to more than one `afkAfterSeconds`, even when a player keeps leaving and rejoining.
 - **Another mod with its own `/afk`** keeps its command. Playtime marks the player AFK too.
+- **NeoEssentials** shares its AFK state with Playtime both ways, so its player list tag and messages match who is earning
+  time. It then sends the messages, and Playtime stays quiet. Set `trackMovement` and `trackInteractions` to false in
+  NeoEssentials' `config.json`; otherwise it shows players in water pools and autoclickers as active (they earn nothing
+  either way). Playtime warns about this in the log.
 
 ### Ranks and rewards
 
@@ -596,7 +601,7 @@ Example for `playtime.json`:
 | Key | Default | Range | Meaning |
 |---|---|---|---|
 | `afkAfterSeconds` | 300 | 30-86400 | Seconds without activity until AFK |
-| `afkMessages` | true | | Tell everyone when someone goes AFK and comes back |
+| `afkMessages` | true | | Tell everyone when someone goes AFK and comes back (left to NeoEssentials when it does that) |
 | `cameraTurnDegrees` | 5 | 0.5-90 | How far the camera must turn to count |
 | `removeIdleTimeBeforeAfk` | false | | Take the idle time before AFK off again instead of counting it later |
 | `saveIntervalSeconds` | 300 | 10-3600 | Seconds between saves. Ranks, paychecks and leaving save right away |
@@ -725,6 +730,9 @@ Example (in `crash-detective.json`):
 ```
 
 ## Testing
+
+**0.2.1:** 1,114 automatic tests pass on both versions. AFK detection was checked with six simulated players at once on
+1.20.1 (Forge) and on 1.21.1 next to NeoEssentials 1.0.8.
 
 **0.2.0:** 1,100 automatic tests pass on both versions, and all four tools were checked on real servers with Minecraft 1.20.1
 (Forge and NeoForge) and 1.21.1 (the oldest NeoForge 21.1 and a current one), also next to about 200 mods in the Better MC BMC5

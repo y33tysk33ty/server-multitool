@@ -128,4 +128,43 @@ class AfkTrackerTest {
         assertTrue(afk.otherAfkCommand(id), "and the next one brings them back");
         assertFalse(afk.state(id).afk());
     }
+
+    @Test
+    void otherInputJustAfterAfkCommandIsIgnoredLikeTheCamera() {
+        afk.toggle(id);
+        now += 2_999;
+        assertFalse(afk.activity(id, Kind.INPUT));
+        now += 1;
+        assertTrue(afk.activity(id, Kind.INPUT));
+    }
+
+    @Test
+    void followsWhatAnotherModsAfkCommandReallyDid() {
+        assertTrue(afk.follow(id, true));
+        assertTrue(afk.state(id).afk());
+        assertFalse(afk.state(id).timerAfk());
+        assertFalse(afk.follow(id, true), "already");
+        assertTrue(afk.follow(id, false));
+        assertFalse(afk.state(id).afk());
+        long before = afk.state(id).activityCount();
+        assertFalse(afk.follow(id, false), "the command was refused");
+        assertEquals(before + 1, afk.state(id).activityCount(), "but typing it was activity");
+    }
+
+    @Test
+    void aLinkedModsCommandBringsBackSomeoneTheTimerMarkedInBoth() {
+        now += 300_000;
+        afk.tick(id, 300);
+        assertTrue(afk.follow(id, false));
+        assertFalse(afk.state(id).afk());
+    }
+
+    @Test
+    void someoneMarkedByAnotherModsTimerIsTimerAfkWithoutActivity() {
+        assertTrue(afk.markedElsewhere(id));
+        assertTrue(afk.state(id).timerAfk());
+        assertEquals(0, afk.state(id).activityCount());
+        assertFalse(afk.markedElsewhere(id));
+        assertTrue(afk.activity(id, Kind.CAMERA));
+    }
 }

@@ -8,9 +8,9 @@ import java.util.function.LongSupplier;
 /** Who is AFK: after a while without activity, or at once with {@code /afk}. Any activity ends it. Server thread only. */
 public final class AfkTracker {
     /** What counts as activity. */
-    public enum Kind { CAMERA, CHAT, COMMAND }
+    public enum Kind { CAMERA, INPUT, CHAT, COMMAND }
 
-    /** After {@code /afk}, camera turns are ignored this long, so letting go of the mouse does not end it. */
+    /** After {@code /afk}, camera turns and keys are ignored this long, so letting go of them does not end it. */
     static final long CAMERA_GRACE_MS = 3_000;
 
     private static final class Session {
@@ -41,7 +41,7 @@ public final class AfkTracker {
     public boolean activity(UUID id, Kind kind) {
         Session s = session(id);
         long now = millis.getAsLong();
-        if (kind == Kind.CAMERA && s.afk && !s.byTimer && now - s.afkSince < CAMERA_GRACE_MS) {
+        if ((kind == Kind.CAMERA || kind == Kind.INPUT) && s.afk && !s.byTimer && now - s.afkSince < CAMERA_GRACE_MS) {
             return false;
         }
         boolean ended = s.afk;
@@ -72,6 +72,32 @@ public final class AfkTracker {
             return false;
         }
         toggle(id);
+        return true;
+    }
+
+    /**
+     * Another mod's {@code /afk} was typed, and that mod can tell whether they are AFK now. Returns whether anything
+     * changed.
+     */
+    public boolean follow(UUID id, boolean afkThere) {
+        Session s = session(id);
+        boolean before = s.afk;
+        long now = millis.getAsLong();
+        active(s, now);
+        s.afk = afkThere;
+        s.afkSince = now;
+        return before != afkThere;
+    }
+
+    /** Another mod's timer marked them, which is no activity. Returns whether anything changed. */
+    public boolean markedElsewhere(UUID id) {
+        Session s = session(id);
+        if (s.afk) {
+            return false;
+        }
+        s.afk = true;
+        s.byTimer = true;
+        s.afkSince = millis.getAsLong();
         return true;
     }
 

@@ -39,10 +39,12 @@ public record PlaytimeSettings(
         PlaytimeSettings d = DEFAULTS;
         int afkAfter = r.intKey("afkAfterSeconds", d.afkAfterSeconds, 30, 86_400, "30-86400",
                 "Seconds without activity until a player is AFK. Time stops counting while they are. Activity is\n"
-                        + "turning the camera, writing in chat or typing a command. Being moved by water or holding\n"
-                        + "a mouse button down is not.");
+                        + "turning the camera, switching hotbar slots, sneaking, clicking around in a chest or machine,\n"
+                        + "writing in chat or typing a command. Being moved by water, or a held or repeated mouse click,\n"
+                        + "is not.");
         boolean messages = r.boolKey("afkMessages", d.afkMessages,
-                "Tell everyone in chat when a player goes AFK and when they are back.");
+                "Tell everyone in chat when a player goes AFK and when they are back. Left to NeoEssentials when that\n"
+                        + "does it already.");
         double degrees = r.doubleKey("cameraTurnDegrees", d.cameraTurnDegrees, 0.5, 90, "0.5-90",
                 "How far (in degrees) a player must turn the camera for it to count as activity.");
         boolean removeIdle = r.boolKey("removeIdleTimeBeforeAfk", d.removeIdleTimeBeforeAfk,

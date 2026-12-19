@@ -2,6 +2,15 @@
 
 Every Server MultiTool release, newest first.
 
+## 0.2.1 Better AFK detection (2026-12-19)
+
+- **Playtime and NeoEssentials now agree on who is AFK.** Playtime tells NeoEssentials when a player is active or goes AFK,
+  and follows its `/afk`. The AFK tag in the player list and the AFK messages match who is earning time, and nobody gets
+  two messages. The log says so if a NeoEssentials setting still lets water pools or autoclickers count as active.
+- **More things count as being there:** switching hotbar slots, sneaking, and clicking different slots in a chest, machine
+  or inventory. Sorting chests for five minutes without turning the camera no longer makes you AFK. Held keys, and an
+  autoclicker on one slot, still do not count.
+
 ## 0.2.0 Minecraft 1.21.1 (2026-12-19)
 
 - **New: Minecraft 1.21.1** on NeoForge 21.1, with all four tools. There are now two jars, one per Minecraft version; take

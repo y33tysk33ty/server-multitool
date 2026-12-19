@@ -8,6 +8,7 @@
   },
   "server": [
     "BoundTickingBlockEntityMixin",
+    "ContainerClickMixin",
     "CrashReportAccessor",
     "ExperienceOrbAccessor",
     "MinecraftServerCrashMixin",

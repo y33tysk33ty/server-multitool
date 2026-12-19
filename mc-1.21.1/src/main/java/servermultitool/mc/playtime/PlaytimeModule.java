@@ -15,6 +15,7 @@ import net.minecraft.network.chat.TextColor;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import servermultitool.ServerMultiTool;
@@ -24,7 +25,9 @@ import servermultitool.core.module.ModuleSettingsParser;
 import servermultitool.core.module.SmtModule;
 import servermultitool.core.playtime.AfkTracker;
 import servermultitool.core.playtime.CommandAnswer;
+import servermultitool.core.playtime.NeoEssentialsAfk;
 import servermultitool.core.playtime.NoRankConnector;
+import servermultitool.core.playtime.OtherAfk;
 import servermultitool.core.playtime.PlaytimeEngine;
 import servermultitool.core.playtime.PlaytimeSaver;
 import servermultitool.core.playtime.PlaytimeSettings;
@@ -49,6 +52,9 @@ public final class PlaytimeModule implements SmtModule {
     private PlaytimeStore store;
     private PlaytimeSaver saver;
     private AfkTracker afk;
+    private OtherAfk otherAfk = OtherAfk.NONE;
+    /** Its settings are looked at a second later: it may load them after this module starts. */
+    private boolean otherAfkToCheck;
     private PlaytimeEngine engine;
     private PlaytimeListener listener;
     /** Something was given this second: save at its end, once for all players. */
@@ -85,6 +91,7 @@ public final class PlaytimeModule implements SmtModule {
         this.connector = RankConnectors.create(server, settings, this::run, ctx.texts(), ctx.log());
         this.engine = new PlaytimeEngine(store, afk, () -> settings, () -> connector, ctx.texts(), new GameOutput());
         this.saver = new PlaytimeSaver(file, store, warn);
+        this.otherAfk = connectOtherAfk();
         this.listener = new PlaytimeListener(this);
         NeoForge.EVENT_BUS.register(listener);
         current = this;
@@ -113,8 +120,14 @@ public final class PlaytimeModule implements SmtModule {
         settings = read(s);
         answersLogged.clear();
         connector = RankConnectors.create(server, settings, this::run, ctx.texts(), ctx.log());
+        otherAfk = connectOtherAfk();
         engine.settingsChanged();
         logStarted();
+    }
+
+    private OtherAfk connectOtherAfk() {
+        return ModList.get().isLoaded("neoessentials")
+                ? NeoEssentialsAfk.connect(ctx.texts(), ctx.log()) : OtherAfk.NONE;
     }
 
     private static PlaytimeSettings read(SmtSettings s) {
@@ -130,6 +143,10 @@ public final class PlaytimeModule implements SmtModule {
         Texts t = ctx.texts();
         ServerMultiTool.LOGGER.info(t.get("playtime.log.started", connector.describe(), settings.milestones().size(),
                 t.get(settings.salary().active() ? "playtime.log.on" : "playtime.log.off")));
+        if (otherAfk != OtherAfk.NONE) {
+            ServerMultiTool.LOGGER.info(t.get("playtime.log.afkLink"));
+            otherAfkToCheck = true;
+        }
     }
 
     MinecraftServer server() {
@@ -160,12 +177,33 @@ public final class PlaytimeModule implements SmtModule {
         return afk;
     }
 
+    /** The AFK state of another mod that has one. */
+    OtherAfk otherAfk() {
+        return otherAfk;
+    }
+
+    /** The player clicked a slot in a chest, machine or their inventory. */
+    public void clickedSlot(ServerPlayer p, int slot) {
+        PlaytimeListener l = listener;
+        if (l != null) {
+            l.clickedSlot(p, slot);
+        }
+    }
+
     /** Saves what changed, on the save thread. */
     void saveNow() {
         saveWanted = false;
         PlaytimeSaver s = saver;
         if (s != null) {
             s.saveSoon();
+        }
+    }
+
+    /** Once, a second after a start or reload. */
+    void checkOtherAfk() {
+        if (otherAfkToCheck) {
+            otherAfkToCheck = false;
+            otherAfk.checkSettings();
         }
     }
 
@@ -176,9 +214,9 @@ public final class PlaytimeModule implements SmtModule {
         }
     }
 
-    /** Tells everyone that a player went AFK or came back, if the settings say so; otherwise nobody. */
+    /** Tells everyone that a player went AFK or came back, if the settings say so and no other mod does it. */
     void announce(ServerPlayer p, boolean gone) {
-        if (settings.afkMessages()) {
+        if (settings.afkMessages() && !otherAfk.announces(gone)) {
             server.getPlayerList().broadcastSystemMessage(Component.literal(texts().get(
                     gone ? "playtime.afk.gone" : "playtime.afk.back", p.getGameProfile().getName())), false);
         }
