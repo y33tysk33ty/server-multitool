@@ -1,0 +1,64 @@
+// Applied by every mc-* project: the shared code, its tests, the database driver and the jar's name.
+// The project sets ext.mc_version first.
+version = rootProject.mod_version
+group = 'servermultitool'
+base { archivesName = 'servermultitool' }
+
+def shared = rootProject.file('shared/src')
+
+sourceSets {
+    main {
+        java.srcDir new File(shared, 'main/java')
+        resources.srcDir new File(shared, 'main/resources')
+    }
+    test {
+        java.srcDir new File(shared, 'test/java')
+        resources.srcDir new File(shared, 'test/resources')
+    }
+}
+
+configurations {
+    sqliteRuntime // sqlite driver for the runServer dev run
+}
+
+repositories {
+    mavenCentral()
+    maven { // FTB Ranks, only to compile against its API
+        url = 'https://maven.ftb.dev/releases'
+        content { includeGroup 'dev.ftb.mods' }
+    }
+}
+
+dependencies {
+    // LuckPerms, which the Playtime tool can use when a server has it; never part of the jar
+    compileOnly('net.luckperms:api:5.4') { transitive = false }
+    testImplementation platform('org.junit:junit-bom:5.10.2')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    // Block Log database driver, nested in the mod jar (META-INF/jarjar) so servers need nothing extra
+    jarJar(implementation('org.xerial:sqlite-jdbc')) {
+        version {
+            strictly '[3.45,4.0)'
+            prefer '3.50.3.0'
+        }
+    }
+    testImplementation 'org.xerial:sqlite-jdbc:3.50.3.0'
+    sqliteRuntime 'org.xerial:sqlite-jdbc:3.50.3.0'
+}
+
+test {
+    useJUnitPlatform()
+    maxHeapSize = '1G'
+    maxParallelForks = 3
+    systemProperty 'servermultitool.shared', new File(shared, 'main/java').path
+    inputs.dir(new File(shared, 'main/java')).withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+// servermultitool-<version>-mc<minecraft>.jar
+tasks.withType(AbstractArchiveTask).matching { it.name in ['jar', 'reobfJar'] }.configureEach {
+    archiveVersion = "${project.version}-mc${project.mc_version}"
+}

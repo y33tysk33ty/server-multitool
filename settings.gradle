@@ -10,3 +10,6 @@ plugins {
 }
 
 rootProject.name = 'servermultitool'
+
+// one project per Minecraft version; shared/ is a source folder each of them compiles into its own jar
+include 'mc-1.20.1', 'mc-1.21.1'

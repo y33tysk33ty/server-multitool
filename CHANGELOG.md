@@ -2,6 +2,29 @@
 
 Every Server MultiTool release, newest first.
 
+## 0.2.0 Minecraft 1.21.1 (2026-12-19)
+
+- **New: Minecraft 1.21.1** on NeoForge 21.1, with all four tools. There are now two jars, one per Minecraft version; take
+  the one whose name ends in your version. Both have the same commands and settings, and your settings files carry over.
+- **Lag Detective follows `/tick rate` on 1.21.1.** Its limits are set for 20 ticks per second; on a server that runs
+  faster or slower they move along, and the report says which speed the server is set to. While the game is frozen or
+  sprinting it does not raise alarms.
+- **Playtime follows `/tick rate` on 1.21.1** too, so a faster server does not hand out ranks sooner.
+- **Moving a world to another Minecraft version keeps its Block Log.** Old records stay searchable. Rollback leaves
+  them out and says how many, and older rollbacks can no longer be undone, because blocks and items are stored
+  differently in each Minecraft version.
+- **Fixed, both versions:** a crash went unnoticed when another mod broke the game's own crash handling, as The Aether 1.5.8
+  for 1.21.1 does. The alert now comes anyway.
+- **Fixed, both versions:** with the mod Neruina installed, freezes and lag could be blamed on Neruina, which runs every mob
+  and machine inside its own code. SMT now looks past it.
+- **Unfreezing is easy to find.** The message after a freeze and every line of `/smt lag frozen` have an [Unfreeze] button,
+  `/smt lag unfreeze` without an id shows that list, and starting a lag check mentions anything that is still frozen.
+- **The fix that removes mobs says how many it left** on purpose.
+- **Fixed, both versions:** on an offline-mode server, searching or rolling back a player who had not been on for a long
+  time could find nothing, because their name was looked up online and gave someone else's id.
+- **Known problem, not SMT's:** LuckPerms 5.4.140, the newest for 1.21.1, stops players from joining on current NeoForge
+  21.1 versions, with or without SMT. Use FTB Ranks there.
+
 ## 0.1.1 Clearer lag reports (2026-12-16)
 
 - **Fixed:** on very busy servers (more than 50,000 things ticking) a lag report could show thousands of machines as one

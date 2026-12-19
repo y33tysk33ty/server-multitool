@@ -1,0 +1,60 @@
+// Minecraft 1.20.1: one jar for Forge 47.x and NeoForge 1.20.1
+plugins {
+    id 'java'
+    id 'net.neoforged.moddev.legacyforge'
+}
+
+ext.mc_version = '1.20.1'
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+apply from: rootProject.file('gradle/shared.gradle')
+
+legacyForge {
+    version = '1.20.1-47.1.0'
+    runs {
+        server {
+            server()
+            jvmArgument '-Xmx2G'
+            programArgument '--nogui'
+            // the sqlite driver is a jarJar dependency, so the dev run needs it on the classpath explicitly
+            additionalRuntimeClasspathConfiguration.extendsFrom configurations.sqliteRuntime
+        }
+    }
+    mods {
+        servermultitool {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+mixin {
+    add sourceSets.main, 'servermultitool.refmap.json'
+    config 'servermultitool.mixins.json'
+    config 'servermultitool.crashtest.mixins.json' // test-only mixins; applied only with -Dservermultitool.crashtest=true
+}
+
+dependencies {
+    // a rank mod the Playtime tool can use when a server has it; never part of the jar
+    modCompileOnly('dev.ftb.mods:ftb-ranks-forge:2001.1.7') { transitive = false }
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+    testImplementation 'com.google.code.gson:gson:2.10.1' // same version Minecraft 1.20.1 bundles; not on the plain test classpath
+    testImplementation 'com.electronwill.night-config:core:3.6.4' // version Forge 1.20.1 bundles; not on the plain test classpath
+    testImplementation 'com.electronwill.night-config:toml:3.6.4'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 17
+}
+
+jar {
+    // declared in the manifest so both Forge 47.x and NeoForge 1.20.1 load the config
+    manifest.attributes('MixinConfigs': 'servermultitool.mixins.json,servermultitool.crashtest.mixins.json')
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('META-INF/mods.toml') {
+        expand version: project.version
+    }
+}

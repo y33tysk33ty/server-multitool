@@ -1,0 +1,48 @@
+// Minecraft 1.21.1 on NeoForge
+plugins {
+    id 'java'
+    id 'net.neoforged.moddev'
+}
+
+ext.mc_version = '1.21.1'
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+apply from: rootProject.file('gradle/shared.gradle')
+
+neoForge {
+    version = '21.1.262'
+    runs {
+        server {
+            server()
+            jvmArgument '-Xmx2G'
+            programArgument '--nogui'
+            additionalRuntimeClasspathConfiguration.extendsFrom configurations.sqliteRuntime
+        }
+    }
+    mods {
+        servermultitool {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+dependencies {
+    // a rank mod the Playtime tool can use when a server has it; never part of the jar
+    compileOnly('dev.ftb.mods:ftb-ranks-neoforge:2101.1.5') { transitive = false }
+    testImplementation 'com.google.code.gson:gson:2.10.1' // same version Minecraft 1.21.1 bundles; not on the plain test classpath
+    testImplementation 'com.electronwill.night-config:core:3.8.3' // version NeoForge 21.1 bundles; not on the plain test classpath
+    testImplementation 'com.electronwill.night-config:toml:3.8.3'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 21
+    options.compilerArgs << '-Xmaxerrs' << '400'
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand version: project.version
+    }
+}

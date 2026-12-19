@@ -7,10 +7,14 @@ Detective**. Version 0.0.3 added **Crash Detective**. Version 0.0.4 splits the s
 commented file per tool and lets you write your own Discord messages, per event and per channel.
 Version 0.0.5 adds **Block Log**: a lasting record of who placed, broke, blew up, killed or moved
 what, that staff can search. Version 0.0.6 adds **rollback**: undo a griefer's damage with one command.
-Version 0.0.7 adds **Playtime**: ranks, rewards and pay for active playtime.
+Version 0.0.7 adds **Playtime**: ranks, rewards and pay for active playtime. Version 0.2.0 adds **Minecraft 1.21.1**.
 
-- Minecraft **1.20.1**, one jar for **Forge 47.x** (tested on 47.4.28) and **NeoForge 1.20.1**
-  (tested on 47.1.106). Java 17.
+- Pick the jar for your Minecraft version. Both have the same tools, commands and settings:
+
+  | Your server | Jar | Java |
+  |---|---|---|
+  | Minecraft **1.20.1**, **Forge 47.x** (tested on 47.4.28) or **NeoForge 1.20.1** (tested on 47.1.106) | `servermultitool-0.2.0-mc1.20.1.jar` | 17 |
+  | Minecraft **1.21.1**, **NeoForge 21.1** (tested on 21.1.268) | `servermultitool-0.2.0-mc1.21.1.jar` | 21 |
 - **Server only.** Put the jar in the server's `mods/` folder. Players do not need it, and it does
   nothing if installed on a client.
 - **spark** is optional. Lag Detective works without it and shows spark's speed numbers when it
@@ -19,7 +23,7 @@ Version 0.0.7 adds **Playtime**: ranks, rewards and pay for active playtime.
 ## Install
 
 1. Stop the server.
-2. Copy `servermultitool-0.1.1.jar` into the server's `mods/` folder (remove the old jar).
+2. Copy the jar for your Minecraft version into the server's `mods/` folder (remove the old jar).
 3. Start the server. The settings folder `config/servermultitool/` is written on first start (see
    [Config files](#config-files)). Coming from 0.0.3, your settings move over by themselves. Coming
    from 0.0.4, `block-log.json` is added and your other settings stay as they are. Coming from 0.0.5,
@@ -44,8 +48,8 @@ Version 0.0.7 adds **Playtime**: ranks, rewards and pay for active playtime.
 | `/smt activity near <radius>` | Show recent player actions within `<radius>` blocks (1-64) of you | `servermultitool.admin` |
 | `/smt lag investigate` | Start a Lag Detective check now | `servermultitool.admin` |
 | `/smt lag status` | Current speed, whether an investigation is running, how many things are frozen | `servermultitool.admin` |
-| `/smt lag frozen` | List frozen chunks and machines, each with an id | `servermultitool.fix.apply` |
-| `/smt lag unfreeze <id>` | Unfreeze one of them | `servermultitool.fix.apply` |
+| `/smt lag frozen` | List frozen chunks and machines, each with an id and an [Unfreeze] button | `servermultitool.fix.apply` |
+| `/smt lag unfreeze <id>` | Unfreeze one of them. Without an id: the same list | `servermultitool.fix.apply` |
 | `/smt fix <token>` | Apply a suggested fix (what the fix buttons run; you rarely type it) | `servermultitool.fix.apply` |
 | `/smt blocklog inspect` | Turn inspect mode on or off (players only) | `servermultitool.blocklog.lookup` |
 | `/smt blocklog search <filters>` | Search the block log (see [Searching](#searching)) | `servermultitool.blocklog.lookup` |
@@ -72,7 +76,7 @@ Playtime has its own commands:
 
 ## Permissions
 
-The mod uses Forge's built-in permission system, so a permissions mod that hooks into it (for
+The mod uses the built-in permission system of Forge and NeoForge, so a permissions mod that hooks into it (for
 example LuckPerms) can grant these nodes:
 
 - `servermultitool.alerts.receive`: see staff alerts in chat
@@ -206,7 +210,7 @@ applied fix goes to `actions.log`.
 | Teleport | Takes the staff member to the hotspot (players only, not the console) | No |
 
 Freezing only stops ticking. Nothing is deleted. A frozen thing stays frozen when the chunk
-unloads and loads again, until you run `/smt lag unfreeze <id>` (ids come from `/smt lag frozen`).
+unloads and loads again, until you click [Unfreeze] or run `/smt lag unfreeze <id>` (both are in `/smt lag frozen`).
 **Freezes do not survive a server restart.**
 
 **Never removed** by clear or cull: named mobs, tamed or owned animals, leashed mobs, mobs that
@@ -217,7 +221,7 @@ bosses. You can protect more with `protectedEntityTypes`.
 
 | Key | Default | Range | Meaning |
 |---|---|---|---|
-| `sustainedMsptThreshold` | 50 | 20-1000 | Average tick time (ms) that counts as lagging |
+| `sustainedMsptThreshold` | 50 | 20-1000 | Average tick time (ms) that counts as lagging. If `/tick rate` (1.21.1) changes the speed, this limit moves along |
 | `sustainedSeconds` | 10 | 3-300 | Seconds the server must lag before an investigation starts |
 | `trendWindowMinutes` | 30 | 10-240 | Minutes watched for a slow slide in speed |
 | `trendDropTps` | 3.0 | 0.5-15.0 | TPS drop over the window that starts an investigation |
@@ -323,7 +327,7 @@ only a [rollback](#rollback) that staff preview and confirm does.
 
 ### What is recorded
 
-- **Blocks placed and broken** by players, and by machines that use Forge's normal block events
+- **Blocks placed and broken** by players, and by machines that use the loader's normal block events
   (quarries, block breakers, deployers).
 - **Buckets and fire:** pouring water or lava from a bucket, scooping it up again, and lighting fire
   with flint and steel or a fire charge.
@@ -486,7 +490,7 @@ size; lower `retentionDays` or turn off what you don't need to keep it smaller.
 
 - The database is SQLite. Its driver (`sqlite-jdbc` 3.50.3.0) is **inside the mod jar**, so there
   is nothing extra to install. That is why the jar is about 14 MB.
-- If another mod also bundles `sqlite-jdbc` the same way (jar-in-jar), Forge loads only one copy:
+- If another mod also bundles `sqlite-jdbc` the same way (jar-in-jar), the loader picks only one copy:
   the newest version that every mod accepts. Block Log accepts 3.45 up to (not including) 4.0. If
   another mod ships its own copy loose in its jar instead, or needs a version outside that range,
   the server may refuse to start or Block Log may say its database could not be opened. The log
@@ -499,14 +503,25 @@ size; lower `retentionDays` or turn off what you don't need to keep it smaller.
   the server carries on. Lookups then say why Block Log is unavailable.
 - On a hard kill, at most the last second or two of records can be lost.
 
+### Moving the world to another Minecraft version
+
+The records move along and stay searchable. Rollback leaves out everything recorded on the other version and says how many
+changes that were, and rollbacks made before the move cannot be undone any more: blocks and items are stored differently
+in each Minecraft version, so putting old ones back could damage the world. Rolling back what happened since the move
+works as usual.
+
+SMT 0.1.1 and older don't know this rule. If you ever take a world back from 1.21.1 to 1.20.1, use SMT 0.2.0 or newer
+there too.
+
 ### Known limits
 
 - **Dispensers** pouring water or lava, and **modded fluid containers that aren't buckets**, are not
   recorded.
+- On Minecraft 1.21.1, **machines that use a bucket** without going through a normal right-click are not recorded either.
 - **Building wands** and similar tools that place a block which isn't their own item are not
   recorded.
 - **Machines** (mods' fake players) are shown by their fake player's name (search them with
-  `player:#<name>`), without the mod they belong to. Machines that don't use Forge's normal block events can't be seen at all.
+  `player:#<name>`), without the mod they belong to. Machines that don't use the loader's normal block events can't be seen at all.
 - **Explosion credit** only comes from what the game knows. If the game doesn't know who lit the
   TNT (a dispenser or a redstone circuit), it shows as `#tnt`.
 - If a **hopper drains a chest** while you pick up the same item from it, part of that can show as a
@@ -552,6 +567,8 @@ Example for `playtime.json`:
 
 - `rank` is the rank's id in **FTB Ranks** or the group's name in **LuckPerms**. Make the rank there first. `auto` uses FTB
   Ranks if it is installed, else LuckPerms.
+  On Minecraft 1.21.1 use FTB Ranks: the newest LuckPerms for that version (5.4.140) has a bug of its own with current
+  NeoForge 21.1 versions and stops players from joining, with or without SMT.
 - **Another rank mod:** put its command in `giveCommand`, like `"setrank {player} {rank}"`.
 - Each milestone is given once. A rank you take away by hand stays away.
 - **Without a rank mod** (or `giveCommand`), milestones that give a rank wait, with their message and commands. The log
@@ -708,6 +725,12 @@ Example (in `crash-detective.json`):
 ```
 
 ## Testing
+
+**0.2.0:** 1,100 automatic tests pass on both versions, and all four tools were checked on real servers with Minecraft 1.20.1
+(Forge and NeoForge) and 1.21.1 (the oldest NeoForge 21.1 and a current one), also next to about 200 mods in the Better MC BMC5
+modpack. There, 11 kinds of storage were blown up and rolled back with the same contents.
+
+The numbers below are from 0.1.1 on Minecraft 1.20.1.
 
 Besides its 1,073 automatic tests, 0.1.1 was tested on a copy of a real player world from a large farming modpack
 (Forge 1.20.1): ten real bases, 3,034 chunks and about 245,000 machines, with nobody online.

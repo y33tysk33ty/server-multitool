@@ -1,0 +1,18 @@
+{
+  "required": false,
+  "minVersion": "0.8.5",
+  "package": "servermultitool.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "injectors": {
+    "defaultRequire": 0
+  },
+  "server": [
+    "BoundTickingBlockEntityMixin",
+    "CrashReportAccessor",
+    "ExperienceOrbAccessor",
+    "MinecraftServerCrashMixin",
+    "MinecraftServerTickEventsMixin",
+    "ServerLevelEntityTickMixin",
+    "ServerWatchdogMixin"
+  ]
+}
