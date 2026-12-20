@@ -431,5 +431,15 @@
   "playtime.log.error": "Playtime: an error in {0}; some time may not be counted ({1}).",
   "playtime.log.restoredRank": "Playtime: {0} had lost the rank {1} in a crash; added it again",
   "playtime.log.noRankMod": "Playtime: the milestone for the rank {0} waits, with its message and commands, because no rank mod is set up. Install FTB Ranks or LuckPerms, or set giveCommand in playtime.json for another rank mod.",
+  "statuscard.log.started": "Status Card: on, updating every {0} seconds",
+  "statuscard.log.noWebhook": "Status Card: no webhook link set, so there is no card. Put one under \"webhook\" in config/servermultitool/status-card.json and run /smt reload.",
+  "statuscard.log.nothingToShow": "Status Card: the look in status-card.json has nothing to show right now, so the card is not updated",
+  "statuscard.log.otherWebhook": "Status Card: the webhook changed, so a new card was posted. You can delete the old one in Discord.",
+  "statuscard.log.webhookGone": "Status Card: Discord does not accept the webhook (HTTP {0}). It may have been deleted. Make a new one and put its link under \"webhook\" in config/servermultitool/status-card.json.",
+  "statuscard.log.refused": "Status Card: Discord refused the card (HTTP 400). Check the look in config/servermultitool/status-card.json, the links to pictures first.",
+  "statuscard.log.failed": "Status Card: could not update the card ({0}); trying again at every update",
+  "statuscard.log.unsure": "Status Card: no clear answer from Discord to the first card ({0}). It may be there already, so trying again in {1} minutes.",
+  "statuscard.log.saveFailed": "Status Card: could not save {0} ({1}); after a restart there may be a second card",
+  "statuscard.log.error": "Status Card: an error in {0} ({1}); the card may be out of date",
   "crash.report.log.tooBig": "(the previous log is too big to read to the end; these lines are from partway through it, not the last ones; read the log file itself)"
 }

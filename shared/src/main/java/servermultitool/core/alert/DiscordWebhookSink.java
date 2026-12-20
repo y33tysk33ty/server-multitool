@@ -1,7 +1,5 @@
 package servermultitool.core.alert;
 
-import com.google.gson.JsonElement;
-import com.google.gson.JsonParser;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -26,7 +24,6 @@ public final class DiscordWebhookSink {
 
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(10);
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
-    private static final Duration DEFAULT_RETRY = Duration.ofSeconds(2);
     private static final Duration MAX_RETRY_WAIT = Duration.ofSeconds(30);
     private static final long CLOSE_WAIT_MS = 5000;
 
@@ -205,7 +202,7 @@ public final class DiscordWebhookSink {
                 .build();
         String reason = "no attempt made";
         for (int attempt = 1; attempt <= maxAttempts; attempt++) {
-            Duration wait = DEFAULT_RETRY;
+            Duration wait = RetryAfter.UNKNOWN;
             try {
                 HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
                 int code = response.statusCode();
@@ -215,7 +212,7 @@ public final class DiscordWebhookSink {
                 }
                 reason = "HTTP " + code;
                 if (code == 429) {
-                    wait = retryAfter(response);
+                    wait = RetryAfter.of(response, MAX_RETRY_WAIT);
                 } else if (code < 500) {
                     break; // the webhook is gone or refuses this message: trying again can't help
                 }
@@ -229,36 +226,6 @@ public final class DiscordWebhookSink {
         if (!outage) {
             outage = true;
             warn.accept("Discord webhook: could not send alerts (" + reason + ")");
-        }
-    }
-
-    private static Duration retryAfter(HttpResponse<String> response) {
-        Double seconds = parseSeconds(response.headers().firstValue("Retry-After").orElse(null));
-        if (seconds == null) {
-            try {
-                JsonElement e = JsonParser.parseString(response.body()).getAsJsonObject().get("retry_after");
-                if (e != null) {
-                    seconds = e.getAsDouble();
-                }
-            } catch (RuntimeException ignored) {
-                // body is not the JSON we expected
-            }
-        }
-        if (seconds == null || seconds < 0) {
-            return DEFAULT_RETRY;
-        }
-        Duration d = Duration.ofMillis((long) Math.ceil(seconds * 1000));
-        return d.compareTo(MAX_RETRY_WAIT) > 0 ? MAX_RETRY_WAIT : d;
-    }
-
-    private static Double parseSeconds(String s) {
-        if (s == null) {
-            return null;
-        }
-        try {
-            return Double.parseDouble(s.trim());
-        } catch (NumberFormatException e) {
-            return null;
         }
     }
 }

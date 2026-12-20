@@ -106,7 +106,7 @@ class BlockLogWriterTest {
         store.close();
         w.offer(rec(clock.millis(), 1));
         w.start();
-        waitFor(w::failed);
+        waitFor(() -> w.failed() && warnings.size() >= 2); // the line comes just after the flag
         assertTrue(warnings.get(warnings.size() - 1)
                 .startsWith("Block Log stopped recording because the database failed: "), warnings.toString());
         assertFalse(w.offer(rec(clock.millis(), 2)));

@@ -161,4 +161,17 @@ class SectionReaderTest {
                 .objectListKey("list", "Help."));
         assertEquals(1, warnings.size(), warnings.toString());
     }
+
+    @Test
+    void objectListMissingGetsItsDefault() throws JsoncException {
+        CommentedConfig c = emptyConfig();
+        List<java.util.Map<String, Object>> def = List.of(java.util.Map.of("a", 1));
+        assertEquals(def, new SectionReader(c, "", warnings::add).objectListKey("list", def, "Help."));
+        assertTrue(Jsonc.write(c, null).contains("{ \"a\": 1 }"), Jsonc.write(c, null));
+        assertEquals(List.of(), new SectionReader(Jsonc.parse("{\"list\": []}"), "", warnings::add)
+                .objectListKey("list", def, "Help."));
+        assertEquals(def, new SectionReader(Jsonc.parse("{\"list\": 5}"), "", warnings::add)
+                .objectListKey("list", def, "Help."));
+        assertEquals(1, warnings.size(), warnings.toString());
+    }
 }

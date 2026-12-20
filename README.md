@@ -8,13 +8,14 @@ commented file per tool and lets you write your own Discord messages, per event 
 Version 0.0.5 adds **Block Log**: a lasting record of who placed, broke, blew up, killed or moved
 what, that staff can search. Version 0.0.6 adds **rollback**: undo a griefer's damage with one command.
 Version 0.0.7 adds **Playtime**: ranks, rewards and pay for active playtime. Version 0.2.0 adds **Minecraft 1.21.1**.
+Version 0.3.0 adds **Status Card**: one Discord message that always shows how the server is doing.
 
 - Pick the jar for your Minecraft version. Both have the same tools, commands and settings:
 
   | Your server | Jar | Java |
   |---|---|---|
-  | Minecraft **1.20.1**, **Forge 47.x** (tested on 47.4.28) or **NeoForge 1.20.1** (tested on 47.1.106) | `servermultitool-0.2.1-mc1.20.1.jar` | 17 |
-  | Minecraft **1.21.1**, **NeoForge 21.1** (tested on 21.1.268) | `servermultitool-0.2.1-mc1.21.1.jar` | 21 |
+  | Minecraft **1.20.1**, **Forge 47.x** (tested on 47.4.28) or **NeoForge 1.20.1** (tested on 47.1.106) | `servermultitool-0.3.0-mc1.20.1.jar` | 17 |
+  | Minecraft **1.21.1**, **NeoForge 21.1** (tested on 21.1.268) | `servermultitool-0.3.0-mc1.21.1.jar` | 21 |
 - **Server only.** Put the jar in the server's `mods/` folder. Players do not need it, and it does
   nothing if installed on a client.
 - **spark** is optional. Lag Detective works without it and shows spark's speed numbers when it
@@ -28,10 +29,10 @@ Version 0.0.7 adds **Playtime**: ranks, rewards and pay for active playtime. Ver
    [Config files](#config-files)). Coming from 0.0.3, your settings move over by themselves. Coming
    from 0.0.4, `block-log.json` is added and your other settings stay as they are. Coming from 0.0.5,
    your Block Log records are kept and `block-log.json` gets the new settings. Coming from 0.0.6,
-   `playtime.json` is added.
-4. On a new server only Lag Detective and Crash Detective are on. Turn on Block Log and Playtime if you
-   want them: set `modules.block_log.enabled` / `modules.playtime.enabled` to `true` in `config.json`
-   and restart. A server that already has these settings keeps them as they are.
+   `playtime.json` is added. Coming from 0.2.1, `status-card.json` is added.
+4. On a new server only Lag Detective and Crash Detective are on. Turn on Block Log, Playtime and Status
+   Card if you want them: set `modules.block_log.enabled`, `modules.playtime.enabled` or
+   `modules.status_card.enabled` to `true` in `config.json` and restart. A server that already has these settings keeps them as they are.
 
 ## Commands
 
@@ -102,11 +103,12 @@ All settings live in the folder `config/servermultitool/`:
 | `crash-detective.json` | Crash Detective's settings and its Discord messages |
 | `block-log.json` | Block Log's settings, and the Discord message for rollbacks |
 | `playtime.json` | Playtime's settings: AFK, ranks and rewards, salary |
+| `status-card.json` | Status Card's webhook link, settings and the whole look of the card |
 
 - The files are JSON with comments. Every setting has a comment above it saying what it does, what
   is allowed and the default.
-- Webhook links live only in `config.json`. The tool files hold no links, so they are safe to share
-  when asking for help.
+- Webhook links live only in `config.json` and `status-card.json`, so don't share those two. The other
+  tool files hold no links and are safe to share when asking for help.
 - The first line, `_configVersion`, is used by the mod for automatic updates. Don't change it.
 - A setting with a bad value falls back to its default with one warning in the server log.
 - If a file can't be read (a missing comma, for example), the log and the `/smt reload` reply name
@@ -141,7 +143,7 @@ old file, and tries again on the next start.
 | `reports.maxCount` | 200 | Most reports kept; the oldest are deleted (1-10000) |
 | `reports.maxAgeDays` | 30 | Reports older than this are deleted (1-3650) |
 | `modules.lag_detective.enabled` / `modules.crash_detective.enabled` | true | Turn a tool on or off (restart needed) |
-| `modules.block_log.enabled` / `modules.playtime.enabled` | false | Turn a tool on or off (restart needed); off on a new server |
+| `modules.block_log.enabled` / `modules.playtime.enabled` / `modules.status_card.enabled` | false | Turn a tool on or off (restart needed); off on a new server |
 | `discordMessages.test` | built-in | The test alert's Discord message (see [Custom Discord messages](#custom-discord-messages)) |
 
 Severities are `INFO`, `WARNING` and `CRITICAL`.
@@ -619,6 +621,86 @@ time (since 0.0.8).
 - Time counts once every 20 game ticks, so it runs slower while the server lags.
 - `/activetime resetmilestones` doesn't repeat the message and commands of a rank the player still has.
 
+## Status Card
+
+Keeps one Discord message up to date with how your server is doing: online or offline, players, uptime, version, speed,
+and today's chat, players and peak. It edits that same message instead of posting new ones. When the server stops or
+crashes the card turns red. You need a webhook, not a bot, and no other mod.
+
+### Setting it up
+
+1. In Discord, open the settings of the channel the card goes in → **Integrations** → **Webhooks** → **New Webhook**.
+   The card shows the name and picture you give it there. Then **Copy Webhook URL**.
+2. Set `modules.status_card.enabled` to `true` in `config.json`.
+3. Paste the link into `"webhook"` in `status-card.json`, and fill in `"address"` if you want it on the card. The title is
+   `server` in `config.json`.
+4. Restart the server.
+
+**Don't share `status-card.json`:** it holds the link, and anyone who has the link can post in your channel.
+
+### Changing how it looks
+
+The whole card is written out in `status-card.json`, once for `online` and once for `offline`. Edit it and run
+`/smt reload`: the card in Discord changes right away. If there is a mistake in the file, the reply names the line and the
+old look stays.
+
+| Part | What it is |
+|---|---|
+| `message` | Plain text above the card |
+| `title`, `titleLink` | The top line, and a web page it opens |
+| `color` | The stripe on the left, as `#RRGGBB` |
+| `lines` | Plain lines of text, one entry per line |
+| `boxes` | Titled boxes, up to 25. `"inline": true` puts boxes side by side, up to three in a row |
+| `smallPicture`, `bigPicture` | Links to pictures: top right corner, bottom |
+| `footer`, `footerIcon`, `showTime` | The bottom line, a tiny picture next to it, and the time of the last update |
+
+Leave a text empty (`""`) or a list empty (`[]`) to hide it. For example, a card with plain lines only:
+
+```
+"lines": [
+  "Online Players: {online_players}",
+  "TPS: {TPS}   MSPT: {MSPT}"
+],
+"boxes": [],
+```
+
+### What you can put on it
+
+Capitals don't matter. A line or box is left out while everything it would fill in is empty.
+
+| Write | Shows | While offline |
+|---|---|---|
+| `{server}`, `{address}` | `server` in `config.json`, and `address` | yes |
+| `{motd}` | The server list message | yes |
+| `{online_players}` | `3/20` | empty |
+| `{player_count}`, `{max_players}` | `3`, `20` | empty |
+| `{player_names}` | `Alex, Steve, +4 more` | empty |
+| `{tps}`, `{mspt}` | `20`, `5.2 ms` (recent average) | empty |
+| `{memory_used}`, `{memory_max}` | `4.1 GB`, `10 GB` | empty |
+| `{uptime}` | `2 h 5 min` | empty |
+| `{started}`, `{stopped}` | `2 hours ago`, kept right by Discord | only `{stopped}` |
+| `{world_day}`, `{weather}` | `152`, `Rain` (Overworld) | empty |
+| `{loader}`, `{minecraft}`, `{mods}` | `NeoForge 21.1.268`, `1.21.1`, number of mods | yes |
+| `{chat_today}`, `{players_today}` | `12 chat messages`, `4 players` | yes |
+| `{peak_today}`, `{chat_today_number}`, `{players_today_number}` | `3`, `12`, `4` | yes |
+
+### Other settings (`status-card.json`)
+
+| Key | Default | Range | Meaning |
+|---|---|---|---|
+| `webhook` | empty | | The webhook link. Empty = no card. The alert webhooks in `config.json` are not used |
+| `address` | empty | | For `{address}` |
+| `refreshSeconds` | 60 | 30-3600 | How often the card updates |
+| `timeZone` | empty | | When "today" starts over, e.g. `America/New_York`. Empty = the server machine's own |
+| `maxPlayerNames` | 20 | 1-100 | How many names `{player_names}` lists |
+
+### Known limits
+
+- If the server is killed or its machine dies, nothing can update the card: it stays green until the next start. The time at
+  the bottom shows it is old.
+- A webhook can only edit its own messages. With another webhook a new card is posted; delete the old one yourself.
+- Nothing on the card can ping anyone, and webhooks can't have buttons.
+
 ## Files
 
 All under the server folder:
@@ -630,6 +712,7 @@ All under the server folder:
 - `servermultitool/blocklog/blocklog.db`: Block Log's database (with `blocklog.db-wal` and
   `blocklog.db-shm` next to it while the server runs)
 - `servermultitool/playtime/players.json`: active time per player (`players.json.bak` is the save before)
+- `servermultitool/status-card/state.json`: which Discord message is the card, and today's numbers (no link in it)
 
 The `servermultitool/` folder is created the first time something is written.
 
@@ -730,6 +813,9 @@ Example (in `crash-detective.json`):
 ```
 
 ## Testing
+
+**0.3.0:** 1,210 automatic tests pass on both versions. All five tools were checked on real servers with Minecraft 1.21.1, Forge
+1.20.1 and NeoForge 1.20.1. The Status Card was also checked through crashes, a frozen server, and Discord being down or very slow.
 
 **0.2.1:** 1,114 automatic tests pass on both versions. AFK detection was checked with six simulated players at once on
 1.20.1 (Forge) and on 1.21.1 next to NeoEssentials 1.0.8.

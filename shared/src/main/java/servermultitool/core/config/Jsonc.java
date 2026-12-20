@@ -331,6 +331,28 @@ public final class Jsonc {
         }
     }
 
+    /** Longest list or object in a list that is written on one line. */
+    private static final int ONE_LINE = 100;
+
+    /** A short object in a list on one line, such as {@code { "name": "A", "value": "b" }}; null when it does not fit. */
+    private static String oneLine(Object v) {
+        if (!(v instanceof CommentedConfig c) || c.isEmpty()) {
+            return null;
+        }
+        StringBuilder out = new StringBuilder("{ ");
+        String comma = "";
+        for (CommentedConfig.Entry e : c.entrySet()) {
+            Object value = e.getValue();
+            if (value instanceof Config || value instanceof List || e.getComment() != null) {
+                return null;
+            }
+            out.append(comma).append(quote(e.getKey())).append(": ");
+            writeValue(out, value, 0);
+            comma = ", ";
+        }
+        return out.length() > 2 * ONE_LINE ? null : out.append(" }").toString();
+    }
+
     private static void writeList(StringBuilder out, List<?> list, int depth) {
         if (list.isEmpty()) {
             out.append("[]");
@@ -338,19 +360,26 @@ public final class Jsonc {
         }
         boolean simple = list.stream().noneMatch(x -> x instanceof Config || x instanceof List);
         if (simple) {
-            out.append('[');
+            StringBuilder line = new StringBuilder("[");
             for (int i = 0; i < list.size(); i++) {
-                if (i > 0) out.append(", ");
-                writeValue(out, list.get(i), depth);
+                if (i > 0) line.append(", ");
+                writeValue(line, list.get(i), depth);
             }
-            out.append(']');
-            return;
+            if (line.length() < ONE_LINE) {
+                out.append(line).append(']');
+                return;
+            }
         }
         String inner = "  ".repeat(depth + 1);
         out.append("[\n");
         for (int i = 0; i < list.size(); i++) {
             out.append(inner);
-            writeValue(out, list.get(i), depth + 1);
+            String line = oneLine(list.get(i));
+            if (line != null) {
+                out.append(line);
+            } else {
+                writeValue(out, list.get(i), depth + 1);
+            }
             out.append(i < list.size() - 1 ? ",\n" : "\n");
         }
         out.append("  ".repeat(depth)).append(']');

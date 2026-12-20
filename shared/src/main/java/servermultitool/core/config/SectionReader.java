@@ -324,16 +324,22 @@ public final class SectionReader {
      * a warning with its number and is left empty in the result, so the other entries keep their numbers.
      */
     public List<Map<String, Object>> objectListKey(String name, String help) {
-        Object v = rawComment(name, new ArrayList<>(), help, true);
-        List<Map<String, Object>> out = new ArrayList<>();
+        return objectListKey(name, List.of(), help);
+    }
+
+    /** Like {@link #objectListKey(String, String)}, but a missing key or a wrong type gives {@code def}. */
+    public List<Map<String, Object>> objectListKey(String name, List<Map<String, Object>> def, String help) {
+        Object v = rawComment(name, configs(def), help, true);
         if (v == null) {
-            return out;
+            return def;
         }
         if (!(v instanceof List<?> list)) {
-            warn.accept("config: " + full(name) + " must be a list ([ ... ]), ignoring it");
-            repairTo(name, new ArrayList<>());
-            return out;
+            warn.accept("config: " + full(name) + " must be a list ([ ... ]), "
+                    + (def.isEmpty() ? "ignoring it" : "using default"));
+            repairTo(name, configs(def));
+            return def;
         }
+        List<Map<String, Object>> out = new ArrayList<>();
         for (int i = 0; i < list.size(); i++) {
             Map<String, Object> entry = new LinkedHashMap<>();
             if (list.get(i) instanceof Config c) {
@@ -344,6 +350,16 @@ public final class SectionReader {
                 warn.accept("config: " + full(name) + " entry " + (i + 1) + " must be an object ({ ... }); skipping it");
             }
             out.add(entry);
+        }
+        return out;
+    }
+
+    private static List<Object> configs(List<Map<String, Object>> entries) {
+        List<Object> out = new ArrayList<>();
+        for (Map<String, Object> e : entries) {
+            CommentedConfig c = Jsonc.ordered();
+            e.forEach((k, value) -> c.set(List.of(k), value));
+            out.add(c);
         }
         return out;
     }

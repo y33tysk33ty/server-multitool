@@ -48,6 +48,7 @@ import servermultitool.mc.lag.LagDetectiveModule;
 import servermultitool.mc.lag.TickProbe;
 import servermultitool.mc.playtime.PlaytimeCommands;
 import servermultitool.mc.playtime.PlaytimeModule;
+import servermultitool.mc.statuscard.StatusCardModule;
 
 @Mod(ServerMultiTool.MOD_ID)
 public class ServerMultiTool {
@@ -214,7 +215,7 @@ public class ServerMultiTool {
                 Path root = FMLPaths.GAMEDIR.get().resolve("servermultitool");
                 Texts texts = Texts.loadDefault();
                 modules = new ModuleManager(List.of(new LagDetectiveModule(), new CrashDetectiveModule(),
-                        new BlockLogModule(), new PlaytimeModule()),
+                        new BlockLogModule(), new PlaytimeModule(), new StatusCardModule()),
                         LOGGER::warn);
                 SettingsLoader.Load load = SettingsLoader.load(FMLPaths.CONFIGDIR.get(), modules.settingsParsers(),
                         Optional.empty(), LOGGER::warn);

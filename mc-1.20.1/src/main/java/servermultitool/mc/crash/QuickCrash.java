@@ -9,11 +9,12 @@ import net.minecraft.Util;
 import net.minecraft.server.MinecraftServer;
 import net.minecraftforge.server.ServerLifecycleHooks;
 import servermultitool.core.crash.FreezeState;
+import servermultitool.mc.statuscard.StatusCardModule;
 import servermultitool.mixin.CrashReportAccessor;
 
 /**
  * The crash-time entry points the mixins call. Everything is inside {@code catch (Throwable)}: these return quickly
- * and never throw into the game. Does nothing while Crash Detective is not running.
+ * and never throw into the game. Crash Detective's part does nothing while that tool is not running.
  */
 public final class QuickCrash {
     /**
@@ -49,6 +50,8 @@ public final class QuickCrash {
             }
         } catch (Throwable ignored) {
             // never make a crash worse
+        } finally {
+            StatusCardModule.crashed(); // last, so the alert goes first; also when Crash Detective is off
         }
     }
 
@@ -76,6 +79,8 @@ public final class QuickCrash {
             m.quickCrash(report.getException(), false, categories(report), 0);
         } catch (Throwable ignored) {
             // never make a crash worse
+        } finally {
+            StatusCardModule.crashed(); // last, so the alert goes first; also when Crash Detective is off
         }
     }
 
@@ -103,6 +108,8 @@ public final class QuickCrash {
             m.quickCrash(cause, true, Optional.empty(), stuckSeconds);
         } catch (Throwable ignored) {
             // never make a crash worse
+        } finally {
+            StatusCardModule.crashed(); // last, so the alert goes first; also when Crash Detective is off
         }
     }
 

@@ -587,4 +587,20 @@ class SettingsLoaderTest {
         assertTrue(trees.get("lag_detective").contains(List.of("discordMessages", "lagTrend", "enabled")));
         assertEquals(2, warnings.size(), warnings.toString());
     }
+
+    @Test
+    void statusCardHeadersSayWhichFilesHoldLinks() throws IOException {
+        load();
+        assertTrue(read("config.json").contains("The tool files hold no links"), read("config.json"));
+        Map<String, ModuleSettingsParser<?>> m = Map.of("status_card",
+                new servermultitool.core.statuscard.CardSettingsParser());
+        SettingsLoader.tryLoad(folder().resolve("card"), m, Optional.empty(), warnings::add);
+        String main = read("card/config.json");
+        assertTrue(main.contains("status-card.json, so do not share"), main);
+        assertFalse(main.contains("The tool files hold no links"), main);
+        String card = read("card/status-card.json");
+        assertTrue(card.contains("DO NOT SHARE THIS FILE"), card);
+        assertFalse(card.contains("safe to share"), card);
+        assertTrue(warnings.isEmpty(), warnings.toString());
+    }
 }

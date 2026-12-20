@@ -219,11 +219,17 @@ public final class SettingsLoader {
                         + "messages: " + String.join(", ", files) + ".\n")
                 + "\n"
                 + "Webhook links are secret: anyone who has one can post in your Discord channel. They live only\n"
-                + "in this file, so do not share it. The tool files hold no links and are safe to share.\n"
+                + (moduleIds.contains(STATUS_CARD)
+                        ? "in this file and in " + fileName(STATUS_CARD) + ", so do not share those two. The other tool files\n"
+                                + "hold no links and are safe to share.\n"
+                        : "in this file, so do not share it. The tool files hold no links and are safe to share.\n")
                 + "\n"
                 + "Run /smt reload to apply changes without a restart (turning a tool on or off needs a restart).\n"
                 + "Comments you add may be lost when the mod adds new settings.";
     }
+
+    /** The only tool whose own file holds a webhook link. */
+    private static final String STATUS_CARD = "status_card";
 
     static String moduleHeader(String moduleId) {
         String about = switch (moduleId) {
@@ -241,9 +247,26 @@ public final class SettingsLoader {
             case "playtime" -> "Playtime counts the active time (not AFK) of every player, gives ranks at set times and\n"
                     + "can pay a salary. Players see theirs with /activetime. It works with FTB Ranks, LuckPerms, or\n"
                     + "any rank mod that has a command. Times are kept in servermultitool/playtime/players.json.\n";
+            case STATUS_CARD -> "Status Card keeps one Discord message up to date with how the server is doing. The whole\n"
+                    + "look of the card is in this file: change it, run /smt reload, and the card changes.\n"
+                    + "\n"
+                    + "What you can use in the texts below (capitals do not matter):\n"
+                    + "  Server       {server} {address} {motd} {loader} {minecraft} {mods}\n"
+                    + "  Players      {online_players} = 3/20   {player_count} = 3   {max_players} = 20\n"
+                    + "               {player_names} = Alex, Steve\n"
+                    + "  Performance  {tps} = 20   {mspt} = 5.2 ms   {memory_used} = 4.1 GB   {memory_max} = 10 GB\n"
+                    + "  Time         {uptime} = 2 h 5 min   {started} = 2 hours ago   {stopped} = 5 minutes ago\n"
+                    + "  World        {world_day} = 152   {weather} = Rain\n"
+                    + "  Today        {chat_today} = 12 chat messages   {players_today} = 4 players\n"
+                    + "               {peak_today} = 3   {chat_today_number} = 12   {players_today_number} = 4\n"
+                    + "A line or box is left out while everything it would fill in is empty, such as {uptime} when\n"
+                    + "the server is offline.\n";
             default -> "";
         };
-        String contents = AlertEvent.forModule(moduleId).isEmpty()
+        String contents = moduleId.equals(STATUS_CARD)
+                ? "This file holds a webhook link, which is secret: DO NOT SHARE THIS FILE. Turn the tool on or\n"
+                        + "off under modules in config.json.\n"
+                : AlertEvent.forModule(moduleId).isEmpty()
                 ? "This file holds this tool's settings. It holds no webhook links, so it is safe to share when\n"
                         + "asking for help. Turn the tool on or off under modules in config.json.\n"
                 : "This file holds this tool's settings, then its Discord messages (discordMessages, one block\n"

@@ -2,6 +2,17 @@
 
 Every Server MultiTool release, newest first.
 
+## 0.3.0 Status Card (2026-12-19)
+
+- **New tool: Status Card.** One Discord message that always shows how the server is doing: online or offline, players,
+  uptime, version, TPS and tick time, and today's chat messages, players and peak. It edits the same message instead of
+  posting new ones, and turns red when the server stops or crashes. It needs a webhook, no bot and no other mod.
+- **The whole look is yours.** Every line, box, color and picture is in `status-card.json`, with 24 things to put in your texts,
+  such as `{online_players}`, `{tps}` and `{player_names}`. `/smt reload` shows a change right away.
+- Off until you turn it on, like Block Log and Playtime.
+- `status-card.json` holds its own webhook link, so it is the one tool file you should not share.
+- Settings files are easier to read when SMT writes them: short entries in a list take one line each.
+
 ## 0.2.1 Better AFK detection (2026-12-19)
 
 - **Playtime and NeoEssentials now agree on who is AFK.** Playtime tells NeoEssentials when a player is active or goes AFK,

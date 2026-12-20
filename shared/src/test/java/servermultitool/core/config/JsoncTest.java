@@ -139,4 +139,19 @@ class JsoncTest {
         assertTrue(Jsonc.write(c, "H").startsWith("{\n  /*"));
         assertFalse(Jsonc.write(c, "").contains("/*"));
     }
+
+    @Test
+    void shortObjectsInAListTakeOneLineEach() throws JsoncException {
+        String box = "{ \"name\": \"A\", \"value\": \"b\", \"inline\": true }";
+        CommentedConfig c = Jsonc.parse("{\"l\": [" + box + ", " + box + ", {\"deep\": [1]}, {}]}");
+        assertEquals("{\n  \"l\": [\n    " + box + ",\n    " + box + ",\n    {\n      \"deep\": [1]\n    },\n    {}\n  ]\n}\n",
+                Jsonc.write(c, null));
+    }
+
+    @Test
+    void aLongListOfTextsTakesOneLineEach() throws JsoncException {
+        String a = "\"" + "a".repeat(60) + "\"";
+        assertEquals("{\n  \"l\": [\n    " + a + ",\n    " + a + "\n  ],\n  \"s\": [\"x\", \"y\"]\n}\n",
+                Jsonc.write(Jsonc.parse("{\"l\": [" + a + ", " + a + "], \"s\": [\"x\", \"y\"]}"), null));
+    }
 }

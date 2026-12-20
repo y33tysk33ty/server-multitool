@@ -82,7 +82,8 @@ public final class DiscordPayload {
         return array;
     }
 
-    static String truncate(String s, int max) {
+    /** Cuts a text to what Discord takes, with an ellipsis at the end. */
+    public static String truncate(String s, int max) {
         if (s.length() <= max) {
             return s;
         }
